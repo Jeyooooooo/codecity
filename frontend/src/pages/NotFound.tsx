@@ -8,9 +8,9 @@ export function NotFound() {
     <>
       <title>{`Page not found - ${APP_NAME}`}</title>
       <SiteHeader />
-      <main className="max-w-2xl px-10 pt-16 max-lg:px-5">
+      <main className="page-width pt-16">
         <h1 className="text-display leading-[1.05] font-black">This road goes nowhere</h1>
-        <p className="mt-5 text-lead">
+        <p className="mt-5 max-w-xl text-lead">
           There&apos;s no page at this address. City addresses look like{' '}
           <span className="font-mono wrap-anywhere">/city/owner/repo</span>.
         </p>

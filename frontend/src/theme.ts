@@ -1,8 +1,10 @@
 /** Design tokens shared by Tailwind (tailwind.config.ts) and the 3D scene. */
 
 export const colors = {
-  sea: '#A8D5D8', // page and water
+  sea: '#95CCD3', // page and water
   shallows: '#C3E6E4', // water near the shore
+  sand: '#EBDDB4', // beaches, also the one the showcase lies on
+  meadow: '#CDE0AE', // the land behind that beach
   ink: '#12332F', // text
   moss: '#34544E', // secondary text
   paper: '#FDFEFC', // panels
@@ -32,9 +34,20 @@ export const radii = {
   full: '999px',
 } as const
 
+/** Water between the open sea and the shallows, deepest first. */
+export const depths = ['#9FD1D7', '#A9D7DA', '#B4DDDE'] as const
+
+export const boat = {
+  hull: '#8A4B3A',
+  stern: '#6F3B30',
+  deck: '#E9D3A4',
+  sail: '#FDFEFC',
+  jib: '#E2894A',
+} as const
+
 /** Ground colors, from the shore up. Deeper folders stand higher and are lighter. */
 export const land = {
-  sand: '#EBDDB4',
+  sand: colors.sand,
   grass: ['#8FBC7C', '#A6CA8B', '#BBD69C', '#CDE0AE'],
   earth: '#7D9B68', // the sides of raised neighborhoods
   trees: ['#5C9E5F', '#6DAE62', '#4B8D60', '#88BC5E'],

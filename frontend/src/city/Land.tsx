@@ -11,12 +11,10 @@ import {
   Matrix4,
   MeshStandardMaterial,
   Quaternion,
-  Shape,
-  Vector2,
   Vector3,
   type IUniform,
 } from 'three'
-import { colors, land } from '../theme'
+import { land } from '../theme'
 import { COLOR_BLEND_S, MAX_FRAME_S } from './Buildings'
 import { coastAngle, coastDistance } from './coast'
 import { TERRACE_HEIGHT, type CityLayout, type District } from './layout'
@@ -55,16 +53,8 @@ export function Land({ layout, quiet, reducedMotion }: LandProps) {
     invalidate()
   })
 
-  const shallows = useMemo(() => {
-    const points = shoreline(layout, 1.05, 2.2)
-    return new Shape(points.map(([x, z]) => new Vector2(x, -z)))
-  }, [layout])
   return (
     <>
-      <mesh rotation-x={-Math.PI / 2} position-y={0.004}>
-        <shapeGeometry args={[shallows, 1]} />
-        <meshBasicMaterial color={colors.shallows} />
-      </mesh>
       <mesh geometry={ground} material={material} receiveShadow />
       <primitive object={trees} dispose={null} />
     </>
@@ -110,7 +100,7 @@ function outline(radius: number, seed: number, wave: number): [x: number, z: num
 export const districtOutline = ({ radius, path }: District) => outline(radius, hashText(path), 0.1)
 
 /** A line around the island, scaled and then moved outward from the coast. */
-const shoreline = ({ coast }: CityLayout, scale: number, outward: number): [x: number, z: number][] =>
+export const shoreline = ({ coast }: CityLayout, scale: number, outward: number): [x: number, z: number][] =>
   coast.map((distance, i) => {
     const angle = coastAngle(i)
     const radius = distance * scale + outward * (1 + 0.35 * Math.sin(angle * 3 + 1))

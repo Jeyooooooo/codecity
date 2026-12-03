@@ -4,8 +4,11 @@ import { wakeServer } from '../api/client'
 import { cityPath, parseRepo } from '../api/repoRef'
 import { findShowcase, loadShowcaseIndex } from '../api/showcase'
 import type { Insets } from '../city/CameraControls'
+import { ReadingGuide } from '../components/ReadingGuide'
 import { RepoInput } from '../components/RepoInput'
+import { Dunes, Shore } from '../components/Shore'
 import { ShowcaseGallery } from '../components/ShowcaseGallery'
+import { SiteFooter } from '../components/SiteFooter'
 import { SiteHeader } from '../components/SiteHeader'
 import { textLink } from '../components/styles'
 import { APP_NAME, APP_TAGLINE, HOME_REPO } from '../config'
@@ -14,8 +17,9 @@ import { useIsDesktop } from '../useMediaQuery'
 
 const LiveCity = lazy(() => import('../components/LiveCity'))
 
-const DESKTOP_INSETS: Insets = { top: 30, right: 0, bottom: 90, left: 520 }
-const MOBILE_INSETS: Insets = { top: 50, right: 0, bottom: 320, left: 0 }
+// The space that the text above and the beach below take
+const DESKTOP_INSETS: Insets = { top: 330, right: 0, bottom: 80, left: 0 }
+const MOBILE_INSETS: Insets = { top: 345, right: 0, bottom: 60, left: 0 }
 
 export default function Home() {
   const isDesktop = useIsDesktop()
@@ -36,7 +40,7 @@ export default function Home() {
   return (
     <>
       <title>{`${APP_NAME} - ${APP_TAGLINE}`}</title>
-      <div className="relative h-[92svh] min-h-160 overflow-hidden">
+      <div className="relative h-[max(100svh,52rem)] overflow-hidden max-lg:h-[max(100svh,44rem)]">
         {analysis && (
           <Suspense>
             <LiveCity
@@ -46,44 +50,61 @@ export default function Home() {
             />
           </Suspense>
         )}
-        <div className="pointer-events-none relative z-20 flex h-full flex-col *:pointer-events-auto">
+        <div className="pointer-events-none relative z-20 *:pointer-events-auto">
           <SiteHeader />
-          <main className="my-auto w-fit px-10 pb-16 max-lg:mt-auto max-lg:mb-0 max-lg:w-full max-lg:px-5 max-lg:pb-5">
-            <h1 className="max-w-140 text-hero leading-[0.98] font-black text-balance max-lg:text-display">
+          <main className="mx-auto max-w-5xl px-5 pt-3 text-center max-lg:pt-2">
+            <h1 className="text-hero leading-none font-black text-balance max-xl:text-display">
               {APP_TAGLINE}
             </h1>
-            <p className="mt-5 mb-8 max-w-104 text-lead leading-snug font-semibold max-lg:mt-3 max-lg:mb-5">
+            <p className="mx-auto mt-4 mb-6 max-w-160 text-lead leading-snug font-semibold text-balance max-lg:mt-3 max-lg:mb-5">
               Height shows lines of code. Color shows what you choose to measure.
             </p>
-            <div className="w-128 max-w-full">
+            <div className="mx-auto w-136 max-w-full text-left">
               <RepoInput />
             </div>
           </main>
-          {analysis && (
-            <p className="absolute right-10 bottom-8 max-lg:hidden">
-              This island is{' '}
-              <Link to={cityPath(parseRepo(HOME_REPO)!)} className={textLink}>
-                {analysis.repo}
-              </Link>
-            </p>
+        </div>
+        {analysis && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-28 z-20 max-lg:hidden">
+            <div className="page-width flex justify-end">
+              <p className="pointer-events-auto rounded-full bg-paper px-4 pt-2 pb-1.5">
+                This island is{' '}
+                <Link to={cityPath(parseRepo(HOME_REPO)!)} className={textLink}>
+                  {analysis.repo}
+                </Link>
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+      <section id="showcase" aria-labelledby="showcase-title" className="relative z-20 bg-sand">
+        <Shore />
+        <div className="page-width pt-8 pb-40 max-lg:pt-6 max-lg:pb-24">
+          <h2
+            id="showcase-title"
+            className="text-display leading-tight font-black max-lg:text-title"
+          >
+            Showcase
+          </h2>
+          <p className="mt-1 mb-8 text-lead">
+            These cities are already built, so they open right away.
+          </p>
+          {showcase === 'failed' ? (
+            <p>The showcase could not be loaded. Reload the page to try again.</p>
+          ) : (
+            showcase && <ShowcaseGallery entries={showcase} />
           )}
         </div>
-      </div>
-      <section
-        id="showcase"
-        aria-labelledby="showcase-title"
-        className="px-10 pt-10 pb-24 max-lg:px-5 max-lg:pb-12"
-      >
-        <h2 id="showcase-title" className="text-display leading-tight font-black">
-          Showcase
-        </h2>
-        <p className="mb-8 text-lead">These cities are already built, so they open right away.</p>
-        {showcase === 'failed' ? (
-          <p>The showcase could not be loaded. Reload the page to try again.</p>
-        ) : (
-          showcase && <ShowcaseGallery entries={showcase} />
-        )}
       </section>
+      <section className="relative z-20 bg-meadow">
+        <Dunes />
+        <div className="page-width pt-4 pb-20 max-lg:pb-12">
+          <ReadingGuide />
+        </div>
+      </section>
+      <div className="relative z-20">
+        <SiteFooter />
+      </div>
     </>
   )
 }

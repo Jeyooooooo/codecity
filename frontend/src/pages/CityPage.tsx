@@ -24,7 +24,7 @@ import { Inspector } from '../components/Inspector'
 import { LoadingState } from '../components/LoadingState'
 import { MapKey } from '../components/MapKey'
 import { SearchBox } from '../components/SearchBox'
-import { HomeLink, SiteHeader } from '../components/SiteHeader'
+import { HomePill, SiteHeader } from '../components/SiteHeader'
 import { pill } from '../components/styles'
 import { WelcomeLine, WelcomeSign } from '../components/WelcomeSign'
 import { APP_NAME } from '../config'
@@ -83,7 +83,7 @@ function Notice({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-full flex-col">
       <SiteHeader />
-      <main className="flex flex-1 flex-col justify-center px-10 pt-4 pb-24 max-lg:px-5 max-lg:pb-10 lg:pl-[12vw]">
+      <main className="page-width flex flex-1 flex-col justify-center pt-4 pb-24 max-lg:pb-10">
         {children}
       </main>
     </div>
@@ -231,7 +231,7 @@ function City({ analysis }: { analysis: Analysis }) {
         <div className="pointer-events-none absolute inset-6 z-20 flex justify-between gap-6">
           <div className="flex min-h-0 w-84 shrink-0 flex-col gap-5">
             <header className="pointer-events-auto relative z-10 flex items-center gap-2">
-              <HomeLink className={pill} />
+              <HomePill />
               {search}
             </header>
             <div className="pointer-events-auto shrink-0">
@@ -253,7 +253,7 @@ function City({ analysis }: { analysis: Analysis }) {
         <div className="pointer-events-none absolute inset-3 z-20 flex flex-col justify-between gap-2">
           <div className="pointer-events-auto flex min-w-0 flex-col gap-2">
             <header className="flex items-center gap-2">
-              <HomeLink className={pill} />
+              <HomePill />
               {search}
             </header>
             {mapKey}

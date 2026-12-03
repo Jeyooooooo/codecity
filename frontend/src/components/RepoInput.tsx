@@ -26,7 +26,8 @@ export function RepoInput({ initialValue = '' }: { initialValue?: string }) {
       <label htmlFor={id} className="sr-only">
         Public GitHub repository
       </label>
-      <div className="flex rounded-full bg-paper p-1.5">
+      {/* The field and its button look like one control, so the focus ring goes around both. */}
+      <div className="flex rounded-full bg-paper p-1.5 has-[input:focus-visible]:focus-ring">
         <input
           ref={input}
           id={id}
@@ -44,7 +45,7 @@ export function RepoInput({ initialValue = '' }: { initialValue?: string }) {
             setText(event.target.value)
             setInvalid(false)
           }}
-          className="min-w-0 flex-1 rounded-full bg-transparent px-4 pt-3 pb-2.5 text-lead leading-tight placeholder:text-moss max-sm:px-3 max-sm:text-body"
+          className="min-w-0 flex-1 rounded-full bg-transparent px-4 pt-3 pb-2.5 no-focus-ring text-lead leading-tight placeholder:text-moss max-sm:pr-0 max-sm:pl-3 max-sm:text-body"
         />
         <button
           type="submit"

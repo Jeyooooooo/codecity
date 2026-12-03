@@ -18,6 +18,7 @@ import { HoverLabel } from './HoverLabel'
 import { Land } from './Land'
 import type { Building, CityLayout } from './layout'
 import { MapPin } from './MapPin'
+import { Water } from './Water'
 
 interface CitySceneProps {
   layout: CityLayout
@@ -86,6 +87,7 @@ export function CityScene({
       onPointerMissed={() => onSelect?.(null)}
     >
       <Sea layout={layout} insets={insets} />
+      <Water layout={layout} />
       <Sun layout={layout} />
       <Land
         layout={layout}

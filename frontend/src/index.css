@@ -22,6 +22,66 @@
     inset 0 0 0 6px theme(colors.paper);
 }
 
+/* The white ring keeps the pink one visible on every background. */
+@utility focus-ring {
+  outline: 3px solid theme(colors.pin);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px theme(colors.paper);
+}
+
+/* Only for a field whose container shows the ring instead */
+@utility no-focus-ring {
+  outline: none;
+  box-shadow: none;
+}
+
+/* The same margins for every part of a page */
+@utility page-width {
+  width: 100%;
+  max-width: 88rem;
+  margin-inline: auto;
+  padding-inline: 2.5rem;
+  @media (width < 64rem) {
+    padding-inline: 1.25rem;
+  }
+}
+
+/* A ticket is torn along the line between its picture and its stub, with a notch at both ends. */
+@utility ticket-picture {
+  --notch: 0.8rem;
+  border-radius: theme(borderRadius.sign) 0 0 theme(borderRadius.sign);
+  mask:
+    radial-gradient(circle at 100% 0, transparent var(--notch), black calc(var(--notch) + 0.5px))
+      intersect,
+    radial-gradient(circle at 100% 100%, transparent var(--notch), black calc(var(--notch) + 0.5px));
+  @media (width < 40rem) {
+    border-radius: theme(borderRadius.sign) theme(borderRadius.sign) 0 0;
+    mask:
+      radial-gradient(circle at 0 100%, transparent var(--notch), black calc(var(--notch) + 0.5px))
+        intersect,
+      radial-gradient(circle at 100% 100%, transparent var(--notch), black calc(var(--notch) + 0.5px));
+  }
+}
+
+@utility ticket-stub {
+  --notch: 0.8rem;
+  border-left: 3px dashed theme(colors.paper);
+  border-radius: 0 theme(borderRadius.sign) theme(borderRadius.sign) 0;
+  mask:
+    radial-gradient(circle at 0 0, transparent var(--notch), black calc(var(--notch) + 0.5px))
+      intersect,
+    radial-gradient(circle at 0 100%, transparent var(--notch), black calc(var(--notch) + 0.5px));
+  @media (width < 40rem) {
+    border-top: 3px dashed theme(colors.paper);
+    border-left: 0;
+    border-radius: 0 0 theme(borderRadius.sign) theme(borderRadius.sign);
+    mask:
+      radial-gradient(circle at 0 0, transparent var(--notch), black calc(var(--notch) + 0.5px))
+        intersect,
+      radial-gradient(circle at 100% 0, transparent var(--notch), black calc(var(--notch) + 0.5px));
+  }
+}
+
 @layer base {
   * {
     scrollbar-color: theme(colors.moss) transparent;
@@ -34,18 +94,27 @@
     height: 100%;
   }
 
-  body {
+  html {
     background: theme(colors.sea);
+  }
+
+  /* A sea chart behind every page. It stays in place while the page scrolls. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: url('/sea.svg') center / cover;
+  }
+
+  body {
     color: theme(colors.ink);
     font-family: theme(fontFamily.sans);
     font-size: theme(fontSize.body);
     line-height: 1.45;
   }
 
-  /* The white ring keeps the pink one visible on every background. */
   :focus-visible {
-    outline: 3px solid theme(colors.pin);
-    outline-offset: 2px;
-    box-shadow: 0 0 0 2px theme(colors.paper);
+    @apply focus-ring;
   }
 }
