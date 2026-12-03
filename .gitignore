@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+npm-debug.log*
+
+# Environment files (keep the example templates)
+.env
+.env.*
+!.env.example
+
+# Backend runtime data: cached analyses and temporary clones
+/backend/.cache/
+/backend/.tmp/
+
+# Vercel CLI
+.vercel/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
