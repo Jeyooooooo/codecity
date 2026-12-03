@@ -1,51 +1,58 @@
-import { formatDate, formatNumber } from '../format'
-import type { FileNode, Summary } from '../types/analysis'
+import { KINDS } from '../city/kinds'
+import type { Building } from '../city/layout'
+import { formatCount, formatDate, formatNumber } from '../format'
+import type { Summary } from '../types/analysis'
 import { FilePath } from './FilePath'
+import { KindIcon } from './KindIcon'
 import { Panel } from './Panel'
 
 interface InspectorProps {
-  file: FileNode
+  building: Building
   summary: Summary
   onClose: () => void
 }
 
 /** The details of the selected building's file. */
-export function Inspector({ file, summary, onClose }: InspectorProps) {
+export function Inspector({ building, summary, onClose }: InspectorProps) {
+  const { file, kind } = building
   // Files without changes in a shortened history changed at some unknown time before it.
   const changedEarlier = summary.historyTruncated && file.changes === 0
-  const rows = [
-    ['Language', file.language],
-    ['Lines', formatNumber(file.lines)],
-    ['Changes', formatNumber(file.changes)],
-    ['Last modified', `${formatDate(file.lastModified)}${changedEarlier ? ' or earlier' : ''}`],
-    ['Contributors', formatNumber(file.contributors)],
-    ['Hotspot score', `${file.hotspot.toFixed(2)} out of 1`],
-  ]
   return (
     <Panel
-      title={
-        <span className="text-body font-medium font-stretch-normal">
-          <FilePath path={file.path} />
-        </span>
-      }
+      title={<FilePath path={file.path} />}
       closeLabel="Close file details"
       onClose={onClose}
       takesFocus
-      className="max-h-full animate-slide-in motion-reduce:animate-none"
+      className="max-h-full shrink-0 animate-slide-in motion-reduce:animate-none"
     >
-      <dl className="tabular-nums">
-        {rows.map(([label, value]) => (
-          <div key={label} className="flex justify-between gap-4 py-1">
-            <dt className="text-survey">{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
+      <p className="flex items-end gap-2.5 leading-tight">
+        <KindIcon kind={kind} />
+        <span>
+          {file.language}, {KINDS[kind].label.toLowerCase()}
+        </span>
+      </p>
+      <dl className="mt-4 flex gap-7 tabular-nums">
+        <Figure label="lines" value={formatNumber(file.lines)} />
+        <Figure label={file.changes === 1 ? 'change' : 'changes'} value={formatNumber(file.changes)} />
+        <Figure label="hotspot score" value={file.hotspot.toFixed(2)} />
       </dl>
-      {summary.historyTruncated && (
-        <p className="mt-2 border-t border-survey/40 pt-2 text-note text-survey">
-          Changes and contributors cover the latest {formatNumber(summary.commitsAnalyzed)} commits.
-        </p>
-      )}
+      <p className="mt-4">
+        Last modified {formatDate(file.lastModified)}
+        {changedEarlier && ' or earlier'}. {formatCount(file.contributors, 'contributor')}
+        {summary.historyTruncated &&
+          ` in the latest ${formatNumber(summary.commitsAnalyzed)} commits`}
+        .
+      </p>
     </Panel>
+  )
+}
+
+/** Written as label then value for screen readers, but shown with the value on top. */
+function Figure({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col-reverse">
+      <dt className="text-note leading-tight text-moss">{label}</dt>
+      <dd className="text-title leading-tight font-extrabold">{value}</dd>
+    </div>
   )
 }

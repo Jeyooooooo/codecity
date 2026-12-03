@@ -27,30 +27,31 @@ export function Panel({
   useEffect(() => {
     if (takesFocus && isFocusFree()) section.current.focus({ preventScroll: true })
   }, [takesFocus])
+
   return (
     <section
       ref={section}
       tabIndex={-1}
       id={id}
       aria-labelledby={titleId}
-      className={`flex min-h-0 flex-col rounded border border-survey bg-plan-deep outline-none ${className}`}
+      className={`flex min-h-0 flex-col overflow-hidden rounded-panel bg-paper shadow-none! outline-none ${className}`}
     >
-      <header className="flex items-start justify-between gap-3 border-b border-survey/40 py-2.5 pr-2 pl-4">
-        <h2 id={titleId} className="min-w-0 pt-0.5 text-lead font-semibold font-stretch-expanded">
+      <header className="flex items-start justify-between gap-3 pt-5 pr-4 pl-6">
+        <h2 id={titleId} className="min-w-0 pt-1 text-title leading-tight font-extrabold">
           {title}
         </h2>
         <button
           type="button"
           aria-label={closeLabel}
           onClick={onClose}
-          className="shrink-0 cursor-pointer rounded p-2 text-survey hover:text-model"
+          className="m-0.5 shrink-0 cursor-pointer rounded-full bg-mist p-2.5 hover:bg-ink hover:text-paper"
         >
           <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
-            <path d="M1 1 11 11M11 1 1 11" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M1 1 11 11M11 1 1 11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           </svg>
         </button>
       </header>
-      <div className="min-h-0 overflow-y-auto px-4 py-3">{children}</div>
+      <div className="min-h-0 overflow-y-auto px-6 pt-3 pb-5">{children}</div>
     </section>
   )
 }

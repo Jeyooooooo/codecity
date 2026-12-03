@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { cityPath, INVALID_REPO_MESSAGE, parseRepo } from '../api/repoRef'
+import { primaryButton } from './styles'
 
 export function RepoInput({ initialValue = '' }: { initialValue?: string }) {
   const id = useId()
@@ -25,7 +26,7 @@ export function RepoInput({ initialValue = '' }: { initialValue?: string }) {
       <label htmlFor={id} className="sr-only">
         Public GitHub repository
       </label>
-      <div className="flex gap-2 max-sm:flex-col">
+      <div className="flex rounded-full bg-paper p-1.5">
         <input
           ref={input}
           id={id}
@@ -43,16 +44,16 @@ export function RepoInput({ initialValue = '' }: { initialValue?: string }) {
             setText(event.target.value)
             setInvalid(false)
           }}
-          className="min-w-0 flex-1 rounded border border-survey bg-plan-deep px-3 py-2.5 placeholder:text-survey"
+          className="min-w-0 flex-1 rounded-full bg-transparent px-4 pt-3 pb-2.5 text-lead leading-tight placeholder:text-moss max-sm:px-3 max-sm:text-body"
         />
         <button
           type="submit"
-          className="cursor-pointer rounded border border-flag bg-flag px-5 py-2.5 font-semibold text-plan-deep hover:border-model hover:bg-model"
+          className={`${primaryButton} shrink-0 max-sm:px-4`}
         >
           Build city
         </button>
       </div>
-      <p id={`${id}-error`} role="alert" className="mt-2 text-note empty:hidden">
+      <p id={`${id}-error`} role="alert" className="mt-3 px-5 font-semibold empty:hidden">
         {invalid && INVALID_REPO_MESSAGE}
       </p>
     </form>

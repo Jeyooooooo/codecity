@@ -18,14 +18,15 @@ import { CityScene } from '../city/CityScene'
 import { createLayer, type LayerId } from '../city/colorModes'
 import { buildCityLayout, type Building } from '../city/layout'
 import { ErrorMessage } from '../components/ErrorMessage'
+import { HeightText } from '../components/HeightKey'
+import { HotspotPanel } from '../components/HotspotPanel'
 import { Inspector } from '../components/Inspector'
-import { LayerRail } from '../components/LayerRail'
 import { LoadingState } from '../components/LoadingState'
-import { ScaleBar, ScaleText } from '../components/ScaleBar'
+import { MapKey } from '../components/MapKey'
 import { SearchBox } from '../components/SearchBox'
 import { HomeLink, SiteHeader } from '../components/SiteHeader'
-import { SiteReport } from '../components/SiteReport'
-import { TitleBlock, TitleLine } from '../components/TitleBlock'
+import { pill } from '../components/styles'
+import { WelcomeLine, WelcomeSign } from '../components/WelcomeSign'
 import { APP_NAME } from '../config'
 import { isFocusFree } from '../focus'
 import type { Analysis } from '../types/analysis'
@@ -80,27 +81,27 @@ function LoadedCity({ repo }: { repo: RepoRef }) {
 /** A message where the city would be. */
 function Notice({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-full flex-col blueprint p-4 max-lg:p-2">
+    <div className="flex min-h-full flex-col">
       <SiteHeader />
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center py-8">
+      <main className="flex flex-1 flex-col justify-center px-10 pt-4 pb-24 max-lg:px-5 max-lg:pb-10 lg:pl-[12vw]">
         {children}
       </main>
     </div>
   )
 }
 
-type PanelId = 'report' | 'overview'
+type PanelId = 'hotspots' | 'overview'
 
-const DESKTOP_INSETS: Insets = { top: 72, right: 40, bottom: 150, left: 272 }
-const DOCK_INSET = 352 // the right side while it holds panels
-const MOBILE_INSETS: Insets = { top: 190, right: 0, bottom: 100, left: 0 }
-const PIN_SPACE = 90 // the camera aims at the ground, so leave room for the building and its pin
+const DESKTOP_INSETS: Insets = { top: 40, right: 20, bottom: 90, left: 380 }
+const DOCK_INSET = 376 // the right side while it holds panels
+const MOBILE_INSETS: Insets = { top: 170, right: 0, bottom: 110, left: 0 }
+const PIN_SPACE = 150 // the camera aims at the ground, so leave room for the building and its pin
 const SHEET_SHARE = 0.45 // of the window's height, the same as in the class name below
 
 function City({ analysis }: { analysis: Analysis }) {
   const navigate = useNavigate()
   const isDesktop = useIsDesktop()
-  const [layerId, setLayerId] = useState<LayerId>('plain')
+  const [layerId, setLayerId] = useState<LayerId>('purpose')
   const [selected, setSelected] = useState<number | null>(null)
   const [glideTo, setGlideTo] = useState<{ building: Building } | null>(null)
   const [panel, setPanel] = useState<PanelId | null>(null)
@@ -149,8 +150,12 @@ function City({ analysis }: { analysis: Analysis }) {
   const panelOpen = panel !== null || file !== null
   const insets = useInsets(isDesktop, panelOpen, file !== null)
 
-  const inspector = file && (
-    <Inspector file={file} summary={analysis.summary} onClose={() => setSelected(null)} />
+  const inspector = selected !== null && (
+    <Inspector
+      building={layout.buildings[selected]}
+      summary={analysis.summary}
+      onClose={() => setSelected(null)}
+    />
   )
   const openPanel = panel && (
     <div
@@ -159,9 +164,9 @@ function City({ analysis }: { analysis: Analysis }) {
         if (event.key === 'Escape' && selected === null) closePanel()
       }}
     >
-      {panel === 'report' ? (
-        <SiteReport
-          id="report"
+      {panel === 'hotspots' ? (
+        <HotspotPanel
+          id="hotspots"
           hotspots={analysis.hotspots}
           selectedPath={file?.path ?? null}
           onPick={(path) => visit(paths.indexOf(path))}
@@ -181,23 +186,24 @@ function City({ analysis }: { analysis: Analysis }) {
       onOpenRepo={(repo) => void navigate(cityPath(repo))}
     />
   )
-  const rail = <LayerRail active={layerId} legend={layer.legend} onChange={setLayerId} />
+  const mapKey = (
+    <MapKey
+      active={layerId}
+      legend={layer.legend}
+      onChange={setLayerId}
+      scale={layout.heightScale}
+    />
+  )
   const panelToggles = (
-    <div
-      ref={toggles}
-      className="pointer-events-auto flex shrink-0 divide-x divide-survey/60 rounded border border-survey bg-plan-deep"
-    >
-      <PanelToggle id="report" open={panel === 'report'} onToggle={togglePanel}>
-        Site report
+    <div ref={toggles} className="pointer-events-auto flex shrink-0 justify-end gap-2">
+      <PanelToggle id="hotspots" open={panel === 'hotspots'} onToggle={togglePanel}>
+        Hotspots
       </PanelToggle>
       <PanelToggle id="overview" open={panel === 'overview'} onToggle={togglePanel}>
         Overview
       </PanelToggle>
       {isDesktop && (
-        <Link
-          to="/about"
-          className="flex items-center px-4 text-survey hover:text-model focus-visible:-outline-offset-2"
-        >
+        <Link to="/about" className={pill}>
           About
         </Link>
       )}
@@ -206,12 +212,10 @@ function City({ analysis }: { analysis: Analysis }) {
 
   return (
     <main ref={page} tabIndex={-1} className="relative h-dvh overflow-clip outline-none">
-      <h1 className="sr-only">{analysis.repo} as a city</h1>
       <div className="absolute inset-0">
         <CityScene
           layout={layout}
           layer={layer}
-          name={analysis.repo}
           showLanguage={layerId === 'language'}
           selected={selected}
           onSelect={selectFromScene}
@@ -224,57 +228,50 @@ function City({ analysis }: { analysis: Analysis }) {
       </p>
 
       {isDesktop ? (
-        <div className="pointer-events-none absolute inset-4 z-20 flex flex-col gap-4">
-          <header className="flex justify-between">
-            <div className="pointer-events-auto flex divide-x divide-survey/60 rounded border border-survey bg-plan-deep">
-              <HomeLink />
+        <div className="pointer-events-none absolute inset-6 z-20 flex justify-between gap-6">
+          <div className="flex min-h-0 w-84 shrink-0 flex-col gap-5">
+            <header className="pointer-events-auto relative z-10 flex items-center gap-2">
+              <HomeLink className={pill} />
               {search}
+            </header>
+            <div className="pointer-events-auto shrink-0">
+              <WelcomeSign analysis={analysis} />
             </div>
+            <div className="pointer-events-auto mt-auto flex min-h-0 flex-col">{mapKey}</div>
+          </div>
+          <div className="flex min-h-0 w-88 shrink-0 flex-col gap-4">
             {panelToggles}
-          </header>
-          <div className="flex min-h-0 flex-1 justify-between gap-4">
-            <div className="flex min-h-0 w-60 shrink-0 flex-col justify-between gap-4">
-              <div className="pointer-events-auto flex min-h-0 flex-col">{rail}</div>
-              <div className="pointer-events-auto shrink-0">
-                <ScaleBar scale={layout.heightScale} />
+            {panelOpen && (
+              <div className="pointer-events-none flex min-h-0 flex-1 flex-col gap-4 *:pointer-events-auto">
+                {inspector}
+                {openPanel}
               </div>
-            </div>
-            <div className="flex min-h-0 min-w-0 gap-4">
-              <div className="pointer-events-auto min-w-0 self-end">
-                <TitleBlock analysis={analysis} />
-              </div>
-              {panelOpen && (
-                <div className="pointer-events-none flex min-h-0 w-80 shrink-0 flex-col gap-4 *:pointer-events-auto">
-                  {inspector}
-                  {openPanel}
-                </div>
-              )}
-            </div>
+            )}
           </div>
         </div>
       ) : (
-        <div className="pointer-events-none absolute inset-2 z-20 flex flex-col justify-between gap-2">
-          <div className="pointer-events-auto flex flex-col gap-2">
-            <header className="flex divide-x divide-survey/60 rounded border border-survey bg-plan-deep">
-              <HomeLink />
+        <div className="pointer-events-none absolute inset-3 z-20 flex flex-col justify-between gap-2">
+          <div className="pointer-events-auto flex min-w-0 flex-col gap-2">
+            <header className="flex items-center gap-2">
+              <HomeLink className={pill} />
               {search}
             </header>
-            {rail}
+            {mapKey}
           </div>
           <div className="flex flex-col gap-2">
-            <div className="flex items-stretch justify-between gap-2">
-              <div className="pointer-events-auto flex items-center rounded border border-survey bg-plan-deep px-3 text-note tabular-nums">
-                <ScaleText scale={layout.heightScale} />
+            <div className="flex items-center justify-between gap-2">
+              <div className="pointer-events-auto rounded-full bg-paper px-3.5 pt-2 pb-1.5 text-note tabular-nums">
+                <HeightText scale={layout.heightScale} />
               </div>
               {panelToggles}
             </div>
             {panelOpen ? (
               <div className="pointer-events-auto flex max-h-[45svh] flex-col">
-                {inspector ?? openPanel}
+                {inspector || openPanel}
               </div>
             ) : (
               <div className="pointer-events-auto">
-                <TitleLine analysis={analysis} />
+                <WelcomeLine analysis={analysis} />
               </div>
             )}
           </div>
@@ -311,7 +308,7 @@ function PanelToggle({ id, open, onToggle, children }: PanelToggleProps) {
       aria-expanded={open}
       aria-controls={id}
       onClick={() => onToggle(id)}
-      className="cursor-pointer border-b-2 border-b-transparent px-4 pt-2 pb-1.5 text-survey hover:text-model focus-visible:-outline-offset-2 aria-expanded:border-b-flag aria-expanded:text-model max-lg:px-3"
+      className={`${pill} aria-expanded:bg-ink aria-expanded:text-paper`}
     >
       {children}
     </button>
@@ -319,5 +316,5 @@ function PanelToggle({ id, open, onToggle, children }: PanelToggleProps) {
 }
 
 const PanelPlaceholder = () => (
-  <p className="rounded border border-survey bg-plan-deep px-4 py-3 text-survey">Loading charts</p>
+  <p className="rounded-panel bg-paper px-6 pt-5 pb-4">Loading charts</p>
 )

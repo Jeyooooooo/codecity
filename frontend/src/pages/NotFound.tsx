@@ -1,24 +1,25 @@
 import { Link } from 'react-router'
 import { SiteHeader } from '../components/SiteHeader'
+import { textLink } from '../components/styles'
 import { APP_NAME } from '../config'
 
 export function NotFound() {
   return (
-    <div className="min-h-full blueprint p-4 max-lg:p-2">
+    <>
       <title>{`Page not found - ${APP_NAME}`}</title>
       <SiteHeader />
-      <main className="mx-auto mt-24 w-full max-w-xl rounded border border-survey bg-plan-deep p-6">
-        <h1 className="text-title font-semibold font-stretch-expanded">Page not found</h1>
-        <p className="mt-3">
-          There&apos;s nothing at this address. City addresses look like{' '}
+      <main className="max-w-2xl px-10 pt-16 max-lg:px-5">
+        <h1 className="text-display leading-[1.05] font-black">This road goes nowhere</h1>
+        <p className="mt-5 text-lead">
+          There&apos;s no page at this address. City addresses look like{' '}
           <span className="font-mono wrap-anywhere">/city/owner/repo</span>.
         </p>
-        <p className="mt-5">
-          <Link to="/" className="underline decoration-survey underline-offset-4">
+        <p className="mt-7">
+          <Link to="/" className={textLink}>
             Go to the home page
           </Link>
         </p>
       </main>
-    </div>
+    </>
   )
 }

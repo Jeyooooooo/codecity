@@ -1,212 +1,183 @@
-import {
-  hierarchy,
-  treemap,
-  treemapSquarify,
-  type HierarchyNode,
-  type HierarchyRectangularNode,
-} from 'd3-hierarchy'
+import { hierarchy, pack, type HierarchyCircularNode } from 'd3-hierarchy'
 import { scaleSqrt } from 'd3-scale'
 import type { DirNode, FileNode, TreeNode } from '../types/analysis'
+import { drawCoast, type Coast } from './coast'
+import { kindOf, KINDS, type Kind } from './kinds'
+import { createRandom, hashText } from './random'
 
-// Distances are in world units. Every file gets a treemap cell of about 1 x 1.
-const STREET = 0.22 // gap between neighbors
-const MARGIN = 0.3 // platform edge around a folder's contents
-const LABEL_MARGIN = 0.55 // wider front edge, where the folder name goes
-const MIN_FOOTPRINT = 0.35 // shortest side of a building
-const MAX_FOOTPRINT = 1
-const MAX_FOOTPRINT_RATIO = 1.5 // keeps buildings from becoming long walls
+// Distances are in world units.
+const PLOT_RADIUS = 0.74 // the land around every building
+const GARDEN = 0.14 // extra space between plots
+const NEIGHBORHOOD_GAP = 0.45 // space between folders, and inside their edge
+export const TERRACE_HEIGHT = 0.16 // each nested folder stands this much higher
+export const FLOOR_HEIGHT = 0.3
 
-const MAX_LAYOUT_PASSES = 30
-const ENOUGH_LAND = 0.85 // share of the ideal building land that every folder must get
-
-export const PLINTH_STEP = 0.12 // each nested folder stands this much higher
-const STOREY_HEIGHT = 0.3
-const MIN_BUILDING_HEIGHT = 0.08
-
-/** A box standing on the ground plane. x and z are its center, y is its underside. */
-export interface Box {
-  x: number
-  y: number
-  z: number
-  width: number
-  height: number
-  depth: number
+/** Footprints, as width and depth. They fit on a plot at any angle. */
+const FOOTPRINTS: Record<Kind, [number, number]> = {
+  code: [0.86, 0.8],
+  tests: [1.05, 0.74],
+  docs: [0.92, 0.7],
+  data: [0.84, 0.84],
 }
 
-export interface Building extends Box {
+/** How far each kind of roof rises above the walls. Only the walls stand for lines of code. */
+export const ROOF_HEIGHTS: Record<Kind, number> = { code: 0.14, tests: 0.2, docs: 0.3, data: 0.14 }
+
+export interface Building {
   file: FileNode
+  kind: Kind
+  x: number
+  y: number // where the walls start
+  z: number
+  width: number
+  depth: number
+  height: number // of the walls
+  roof: number
+  angle: number // rotation around the vertical axis
+  wallColor: string
+  roofColor: string
   district: number // index into CityLayout.districts
 }
 
-export interface District extends Box {
+/** A folder: a round neighborhood on its own terrace. */
+export interface District {
   path: string
   name: string
-  labelMargin: number // depth of the front edge that holds the name
+  x: number
+  y: number // its surface
+  z: number
+  radius: number
+  depth: number // 0 for the repository itself
+  plots: { x: number; z: number; radius: number; isFolder: boolean }[] // what stands on it
 }
 
 /**
  * Height grows with the square root of the line count, so a file with 4 times the lines is
- * twice as tall. "1 storey = N lines" is exact for the first storey. Use linesAt for the rest.
+ * twice as tall. "1 floor = N lines" is exact for the first floor. Use linesAt for the rest.
  */
 export interface HeightScale {
-  linesPerStorey: number
-  storeyHeight: number
+  linesPerFloor: number
   heightOf: (lines: number) => number
-  maxStoreys: number // of the tallest building
-  linesAt: (storeys: number) => number
+  maxFloors: number // of the tallest building
+  linesAt: (floors: number) => number
 }
 
 export interface CityLayout {
-  width: number
-  depth: number
-  maxHeight: number // from the ground to the highest roof
+  radius: number // of the widest part of the island
+  coast: Coast
+  maxHeight: number // from the water to the highest roof
   buildings: Building[]
   districts: District[] // parents come before the folders inside them
   heightScale: HeightScale
 }
 
-type Cell = HierarchyRectangularNode<TreeNode>
-
+/**
+ * Circles packed inside circles. Every file gets the same amount of land, so the island grows with
+ * the number of files instead of squeezing them.
+ */
 export function buildCityLayout(tree: DirNode): CityLayout {
-  const { cells, labelMargin } = layOutCells(tree)
-  const side = cells.x1
+  const root = hierarchy<TreeNode>(tree, (node) => (node.type === 'dir' ? node.children : null))
+    .count() // number of files
+    // The first ones are placed in the middle: the largest folders, and then the tallest files.
+    .sort((a, b) => b.value! - a.value! || lines(b.data) - lines(a.data))
+  const circles = pack<TreeNode>()
+    .radius(() => PLOT_RADIUS)
+    .padding((node) => {
+      return node.children?.some((child) => child.children) ? NEIGHBORHOOD_GAP : GARDEN
+    })(root)
 
-  const maxLines = Math.max(0, ...cells.leaves().map((cell) => fileLines(cell.data)))
-  const heightScale = createHeightScale(maxLines, side)
+  const maxLines = Math.max(0, ...circles.leaves().map((leaf) => lines(leaf.data)))
+  const heightScale = createHeightScale(maxLines, circles.r)
+  const center = balancePoint(circles.children ?? [circles])
 
   const buildings: Building[] = []
   const districts: District[] = []
-  const districtIndex = new Map<Cell, number>()
-  cells.eachBefore((cell) => {
-    const box = {
-      x: (cell.x0 + cell.x1) / 2 - side / 2,
-      z: (cell.y0 + cell.y1) / 2 - side / 2,
-      y: cell.depth * PLINTH_STEP,
-      width: cell.x1 - cell.x0,
-      depth: cell.y1 - cell.y0,
-    }
-    if (cell.data.type === 'dir') {
-      districtIndex.set(cell, districts.length)
+  const districtIndex = new Map<unknown, number>()
+  const place = (circle: HierarchyCircularNode<TreeNode>) => ({
+    x: circle.x - center.x,
+    z: circle.y - center.y,
+  })
+  circles.eachBefore((circle) => {
+    const { data, depth, parent } = circle
+    if (data.type === 'dir') {
+      districtIndex.set(circle, districts.length)
       districts.push({
-        ...box,
-        height: PLINTH_STEP,
-        path: cell.data.path,
-        name: cell.data.name,
-        labelMargin: labelMargin(cell),
+        ...place(circle),
+        path: data.path,
+        name: data.name,
+        y: (depth + 1) * TERRACE_HEIGHT,
+        radius: circle.r,
+        depth,
+        plots: (circle.children ?? []).map((child) => ({
+          ...place(child),
+          radius: child.r,
+          isFolder: child.data.type === 'dir',
+        })),
       })
     } else {
       buildings.push({
-        ...box,
-        width: Math.min(box.width, box.depth * MAX_FOOTPRINT_RATIO, MAX_FOOTPRINT),
-        depth: Math.min(box.depth, box.width * MAX_FOOTPRINT_RATIO, MAX_FOOTPRINT),
-        height: heightScale.heightOf(cell.data.lines),
-        file: cell.data,
-        district: districtIndex.get(cell.parent!)!,
+        ...place(circle),
+        ...designBuilding(data, Math.atan2(circle.x - parent!.x, circle.y - parent!.y)),
+        y: depth * TERRACE_HEIGHT,
+        height: heightScale.heightOf(data.lines),
+        district: districtIndex.get(parent)!,
       })
     }
   })
 
+  const coast = drawCoast(districts[0].plots, 0.7 + Math.sqrt(root.value!) * 0.02)
   return {
-    width: side,
-    depth: side,
-    maxHeight: Math.max(PLINTH_STEP, ...buildings.map((b) => b.y + b.height)),
+    radius: Math.max(...coast),
+    coast,
+    maxHeight: Math.max(TERRACE_HEIGHT, ...buildings.map((b) => b.y + b.height + b.roof)),
     buildings,
     districts,
     heightScale,
   }
 }
 
-/**
- * Tile the city, then give more land to the cells that came out cramped, and repeat until all fit.
- * Two things are only known after tiling: how much land a folder loses to its platform edges (a
- * long, thin one loses the most), and whether a file became a sliver beside a huge folder.
- */
-function layOutCells(tree: DirNode) {
-  const root = hierarchy<TreeNode>(tree, (node) => (node.type === 'dir' ? node.children : null))
-  root.count() // sets each value to its number of files, which labelMargin needs
-  const rootMargin = Math.max(0.9, Math.sqrt(root.value!) * 0.045)
-  // The repo name on the base grows with the city, so it stays readable from far away.
-  const labelMargin = (cell: { depth: number }) => (cell.depth === 0 ? rootMargin : LABEL_MARGIN)
-
-  /**
-   * The area a file or folder needs, including its platform edges and half the street around it.
-   * A plain treemap only adds up the files, so the edges of deeply nested folders would squeeze
-   * their buildings to nothing.
-   */
-  const cellArea = (node: HierarchyNode<TreeNode>) => {
-    if (!node.children) return 1
-    const contents = Math.sqrt(sumValues(node.children))
-    return (contents + 2 * MARGIN) * (contents + MARGIN + labelMargin(node))
-  }
-
-  const extraLand = new Map<unknown, number>()
-  const tile = treemap<TreeNode>()
-    .tile(fillingSquarify)
-    .paddingInner(STREET)
-    .paddingTop(MARGIN)
-    .paddingLeft(MARGIN)
-    .paddingRight(MARGIN)
-    .paddingBottom(labelMargin)
-
-  for (let pass = 1; ; pass++) {
-    root.eachAfter((node) => {
-      // d3 types `value` as read-only, but it's the documented input of the treemap.
-      ;(node as { value: number }).value =
-        cellArea(node) * (extraLand.get(node) ?? 1)
-    })
-    root.sort((a, b) => b.value! - a.value! || a.data.name.localeCompare(b.data.name))
-    const side = Math.sqrt(root.value!)
-    const cells = tile.size([side, side])(root)
-
-    let allFit = true
-    const giveLand = (cell: Cell, factor: number) => {
-      allFit = false
-      extraLand.set(cell, (extraLand.get(cell) ?? 1) * factor)
-    }
-    cells.each((cell) => {
-      if (!cell.children) {
-        if (Math.min(cell.x1 - cell.x0, cell.y1 - cell.y0) < MIN_FOOTPRINT) giveLand(cell, 1.3)
-        return
-      }
-      const width = cell.x1 - cell.x0 - 2 * MARGIN + STREET
-      const depth = cell.y1 - cell.y0 - MARGIN - labelMargin(cell) + STREET
-      const share = (Math.max(0, width) * Math.max(0, depth)) / sumValues(cell.children)
-      if (share < ENOUGH_LAND) giveLand(cell, Math.min(1.3, 1 / Math.max(share, 0.01)))
-    })
-    if (allFit || pass === MAX_LAYOUT_PASSES) return { cells, labelMargin }
-  }
-}
-
-const fileLines = (node: TreeNode) => (node.type === 'file' ? node.lines : 0)
-
-const sumValues = (nodes: readonly { value?: number }[]) =>
-  nodes.reduce((sum, node) => sum + node.value!, 0)
-
-/**
- * d3's squarified tiling, made to fill the folder completely. It expects a folder's value to equal
- * the sum of its children, but ours is larger because it includes the platform edges.
- */
-function fillingSquarify(cell: Cell, x0: number, y0: number, x1: number, y1: number): void {
-  const node = cell as { value: number }
-  const area = node.value
-  node.value = sumValues(cell.children!)
-  treemapSquarify(cell, x0, y0, x1, y1)
-  node.value = area
-}
-
-/** Pick the smallest round "lines per storey" that keeps the tallest building in proportion. */
-function createHeightScale(maxLines: number, citySide: number): HeightScale {
-  const storeyLimit = Math.min(8, Math.max(2.5, citySide * 0.2)) / STOREY_HEIGHT
-  let linesPerStorey = 10
-  for (let step = 0; maxLines / linesPerStorey > storeyLimit ** 2; step++) {
-    linesPerStorey *= step % 3 === 1 ? 2.5 : 2 // 10, 20, 50, 100, 200, 500, ...
-  }
-  const scale = scaleSqrt().domain([0, linesPerStorey]).range([0, STOREY_HEIGHT])
+/** The middle of the land that's used, which isn't always the middle of the circle around it. */
+function balancePoint(circles: HierarchyCircularNode<TreeNode>[]) {
+  const area = circles.reduce((sum, { r }) => sum + r * r, 0)
   return {
-    linesPerStorey,
-    storeyHeight: STOREY_HEIGHT,
-    heightOf: (lines) => Math.max(MIN_BUILDING_HEIGHT, scale(lines)),
-    maxStoreys: Math.sqrt(maxLines / linesPerStorey),
-    linesAt: (storeys) => linesPerStorey * storeys ** 2,
+    x: circles.reduce((sum, { x, r }) => sum + x * r * r, 0) / area,
+    y: circles.reduce((sum, { y, r }) => sum + y * r * r, 0) / area,
+  }
+}
+
+const lines = (node: TreeNode) => (node.type === 'file' ? node.lines : 0)
+
+/** Buildings face the middle of their neighborhood, with small differences between them. */
+function designBuilding(file: FileNode, towardEdge: number) {
+  const kind = kindOf(file)
+  const random = createRandom(hashText(file.path))
+  const pick = (options: string[]) => options[Math.floor(random() * options.length)]
+  const [width, depth] = FOOTPRINTS[kind]
+  const size = 0.88 + random() * 0.12
+  return {
+    file,
+    kind,
+    width: width * size,
+    depth: depth * size,
+    roof: ROOF_HEIGHTS[kind],
+    angle: towardEdge + (random() - 0.5) * 0.3,
+    wallColor: pick(KINDS[kind].walls),
+    roofColor: pick(KINDS[kind].roofs),
+  }
+}
+
+/** Pick the smallest round "lines per floor" that keeps the tallest building in proportion. */
+function createHeightScale(maxLines: number, cityRadius: number): HeightScale {
+  const floorLimit = Math.min(9, Math.max(2.7, cityRadius * 0.35)) / FLOOR_HEIGHT
+  let linesPerFloor = 10
+  for (let step = 0; maxLines / linesPerFloor > floorLimit ** 2; step++) {
+    linesPerFloor *= step % 3 === 1 ? 2.5 : 2 // 10, 20, 50, 100, 200, 500, ...
+  }
+  const scale = scaleSqrt().domain([0, linesPerFloor]).range([0, FLOOR_HEIGHT])
+  return {
+    linesPerFloor,
+    heightOf: (count) => Math.max(FLOOR_HEIGHT, scale(count)),
+    maxFloors: Math.max(1, Math.sqrt(maxLines / linesPerFloor)),
+    linesAt: (floors) => linesPerFloor * floors ** 2,
   }
 }

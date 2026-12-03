@@ -12,7 +12,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
     if (!this.state.failed) return this.props.children
     return (
       <main role="alert" className="p-8">
-        <h1 className="text-title font-semibold font-stretch-expanded">This page stopped working</h1>
+        <h1 className="text-title font-extrabold">This page stopped working</h1>
         <p className="mt-2">Reload it to try again.</p>
       </main>
     )

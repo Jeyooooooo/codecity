@@ -5,7 +5,7 @@ import { loadShowcase, loadShowcaseIndex } from '../api/showcase'
 import { CityScene } from '../city/CityScene'
 import { createLayer, type LayerId } from '../city/colorModes'
 import { buildCityLayout } from '../city/layout'
-import { LayerRail } from '../components/LayerRail'
+import { MapKey } from '../components/MapKey'
 import type { Analysis, ShowcaseEntry } from '../types/analysis'
 
 /**
@@ -35,15 +35,15 @@ function ShowcaseList() {
   }, [])
   return (
     <main className="p-8">
-      <h1 className="text-title font-semibold font-stretch-expanded">Test cities</h1>
+      <h1 className="text-title font-extrabold">Test cities</h1>
       {error && <p role="alert">{error}</p>}
       <ul className="mt-4 space-y-2">
         {entries.map(({ file, repo, files }) => (
           <li key={file}>
-            <Link to={`/dev?file=${file}`} className="underline decoration-survey underline-offset-4">
+            <Link to={`/dev?file=${file}`} className="underline underline-offset-4">
               {repo}
             </Link>{' '}
-            <span className="text-survey tabular-nums">{files.toLocaleString('en')} files</span>
+            <span className="text-moss tabular-nums">{files.toLocaleString('en')} files</span>
           </li>
         ))}
       </ul>
@@ -67,7 +67,7 @@ function ShowcaseCity({ file, ...options }: ViewOptions & { file: string }) {
     return (
       <main className="p-8">
         <p role="alert">{error}</p>
-        <Link to="/dev" className="underline decoration-survey underline-offset-4">
+        <Link to="/dev" className="underline underline-offset-4">
           See the test cities
         </Link>
       </main>
@@ -77,7 +77,7 @@ function ShowcaseCity({ file, ...options }: ViewOptions & { file: string }) {
 }
 
 function City({ analysis, showStats, bare }: ViewOptions & { analysis: Analysis }) {
-  const [layerId, setLayerId] = useState<LayerId>('plain')
+  const [layerId, setLayerId] = useState<LayerId>('purpose')
   const [selected, setSelected] = useState<number | null>(null)
   const stats = useRef<HTMLParagraphElement>(null)
 
@@ -97,22 +97,26 @@ function City({ analysis, showStats, bare }: ViewOptions & { analysis: Analysis 
       <CityScene
         layout={layout}
         layer={layer}
-        name={analysis.repo}
         showLanguage={layerId === 'language'}
         selected={selected}
-        onSelect={setSelected}
+        onSelect={bare ? undefined : setSelected}
       >
         {showStats && <StatsProbe output={stats} />}
       </CityScene>
       {!bare && (
-        <div className="absolute top-4 left-4 z-20 max-lg:top-2 max-lg:right-2 max-lg:left-2">
-          <LayerRail active={layerId} legend={layer.legend} onChange={setLayerId} />
+        <div className="absolute top-4 left-4 z-20 w-88">
+          <MapKey
+            active={layerId}
+            legend={layer.legend}
+            onChange={setLayerId}
+            scale={layout.heightScale}
+          />
         </div>
       )}
       {showStats && (
         <p
           ref={stats}
-          className="absolute right-4 bottom-4 rounded border border-survey bg-plan-deep px-3 py-1.5 text-note tabular-nums"
+          className="absolute right-4 bottom-4 rounded bg-paper px-3 py-1.5 text-note tabular-nums"
         />
       )}
     </main>

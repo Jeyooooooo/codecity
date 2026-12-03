@@ -31,16 +31,16 @@ export function HoverLabel({ building, hasPin, showLanguage }: HoverLabelProps) 
   const { file } = building
   return (
     <Html
-      position={[building.x, building.y + building.height, building.z]}
+      position={[building.x, building.y + building.height + building.roof, building.z]}
       calculatePosition={positionInsideWindow}
       zIndexRange={[10, 0]}
       style={{ pointerEvents: 'none' }}
     >
       <div
-        className={`w-max max-w-80 -translate-y-[calc(100%+1rem)] rounded border border-survey bg-plan-deep px-2.5 py-1.5 text-note text-model ${hasPin ? 'translate-x-5' : '-translate-x-1/2'}`}
+        className={`w-max max-w-80 -translate-y-[calc(100%+1rem)] rounded bg-paper px-3 pt-2 pb-1.5 text-note text-ink ${hasPin ? 'translate-x-5' : '-translate-x-1/2'}`}
       >
-        <p className="truncate font-mono">{file.name}</p>
-        <p className="flex gap-3 text-survey tabular-nums">
+        <p className="truncate font-mono font-semibold">{file.name}</p>
+        <p className="flex gap-3 text-moss tabular-nums">
           <span>{formatCount(file.lines, 'line')}</span>
           <span>{formatCount(file.changes, 'change')}</span>
           {showLanguage && <span>{file.language}</span>}

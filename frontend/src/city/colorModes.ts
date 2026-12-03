@@ -1,10 +1,10 @@
 import { scaleLinear, scaleSqrt } from 'd3-scale'
 import { interpolateCividis } from 'd3-scale-chromatic'
-import { colors } from '../theme'
 import type { Analysis, FileNode, Summary } from '../types/analysis'
+import { KIND_IDS, kindOf, type Kind } from './kinds'
 
 export const LAYERS = [
-  { id: 'plain', label: 'Plain model' },
+  { id: 'purpose', label: 'Purpose' },
   { id: 'changes', label: 'Changes' },
   { id: 'hotspots', label: 'Hotspots' },
   { id: 'age', label: 'Age' },
@@ -18,19 +18,22 @@ export interface Legend {
   description: string
   /** Continuous layers: a color ramp with values marked along it (position 0 to 1). */
   ramp?: { colors: string[]; ticks: { position: number; label: string }[] }
+  /** The default layer: the kinds of buildings in this city. */
+  kinds?: { kind: Kind; files: number }[]
   /** The language layer: one swatch per color. */
   swatches?: { label: string; color: string }[]
 }
 
 export interface Layer {
-  colorOf: (file: FileNode) => string
+  /** Null for the default layer, where every building shows its own materials. */
+  colorOf: ((file: FileNode) => string) | null
   legend: Legend
 }
 
 /**
  * Muted versions of the colors planners use on zoning maps. The exact shades were chosen so that
  * every pair stays distinguishable with red-green color blindness, and so that none looks like
- * the concrete platforms or the yellow used for selection.
+ * the pale land or the pink used for selection.
  */
 const ZONING_COLORS = [
   '#4FA9EB', // institutional blue
@@ -47,14 +50,11 @@ const OTHER_LABEL = 'Other'
 
 export function createLayer(id: LayerId, analysis: Analysis, files: FileNode[]): Layer {
   if (files.length === 0) {
-    return { colorOf: () => colors.model, legend: { description: 'This city has no files.' } }
+    return { colorOf: null, legend: { description: 'This city has no files.' } }
   }
   switch (id) {
-    case 'plain':
-      return {
-        colorOf: () => colors.model,
-        legend: { description: 'Taller buildings have more lines of code.' },
-      }
+    case 'purpose':
+      return purposeLayer(files)
     case 'changes':
       return countLayer(files, (file) => file.changes, changesDescription(analysis.summary))
     case 'contributors':
@@ -71,6 +71,20 @@ export function createLayer(id: LayerId, analysis: Analysis, files: FileNode[]):
       return ageLayer(files, analysis.summary.historyTruncated)
     case 'language':
       return languageLayer(analysis.summary)
+  }
+}
+
+function purposeLayer(files: FileNode[]): Layer {
+  const kinds = files.map(kindOf)
+  return {
+    colorOf: null,
+    legend: {
+      description: 'The building shows what a file is for.',
+      kinds: KIND_IDS.map((kind) => ({
+        kind,
+        files: kinds.filter((other) => other === kind).length,
+      })).filter((entry) => entry.files > 0),
+    },
   }
 }
 

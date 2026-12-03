@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react'
+import { KIND_IDS, KINDS, type Kind } from '../city/kinds'
+import { KindIcon } from '../components/KindIcon'
 import { SiteHeader } from '../components/SiteHeader'
+import { textLink } from '../components/styles'
 import { APP_NAME, LIMITS } from '../config'
 import { formatNumber } from '../format'
 
@@ -11,6 +14,14 @@ const METRICS = [
   ['Language', 'Judged by the file name or its extension.'],
   ['Hotspot score', 'Length and changes combined, from 0 to 1. The next section explains it.'],
 ]
+
+const KIND_NOTES: Record<Kind, string> = {
+  code: "Glass towers. Everything that isn't one of the others.",
+  tests:
+    'Brick workshops with a saw-tooth roof. Found by folders such as tests, or names such as test_login.py.',
+  docs: 'Houses with a pitched roof. Markdown, plain text, licenses, and similar files.',
+  data: 'Round storage tanks. JSON, YAML, CSV, settings, and files of an unknown type.',
+}
 
 const PRIOR_WORK = [
   {
@@ -32,31 +43,49 @@ const PRIOR_WORK = [
 
 export default function About() {
   return (
-    <div className="min-h-full p-4 max-lg:p-2">
+    <div className="min-h-full bg-paper">
       <title>{`About - ${APP_NAME}`}</title>
       <SiteHeader />
-      <main className="mx-auto max-w-2xl px-2 pt-12 pb-20 max-lg:pt-8">
-        <h1 className="text-display leading-tight font-bold font-stretch-expanded">
+      <main className="max-w-3xl px-10 pt-10 pb-24 max-lg:px-5 max-lg:pt-6 lg:ml-[12vw]">
+        <h1 className="text-display leading-tight font-black">
           About {APP_NAME}
         </h1>
         <p className="mt-4 text-lead">
-          {APP_NAME} turns a public GitHub repository into a model city. Each building is a file, and
-          each platform is a folder. The point is to find the files that deserve attention first.
+          {APP_NAME} turns a public GitHub repository into an island city. Each building is a file,
+          and each neighborhood is a folder. The point is to find the files that deserve attention first.
         </p>
 
+        <Section title="What the buildings mean">
+          <ul className="space-y-4">
+            {KIND_IDS.map((kind) => (
+              <li key={kind} className="flex items-end gap-4">
+                <KindIcon kind={kind} className="h-12 w-10" />
+                <p>
+                  <strong>{KINDS[kind].label}.</strong> {KIND_NOTES[kind]}
+                </p>
+              </li>
+            ))}
+          </ul>
+          <p>
+            The tallest files of a folder stand in the middle of its neighborhood. Trees and the shape
+            of the coast are only there to make it look like a place.
+          </p>
+        </Section>
+
         <Section title="What the metrics mean">
-          <dl className="divide-y divide-survey/40 border-y border-survey/40">
+          <dl className="space-y-3">
             {METRICS.map(([term, meaning]) => (
-              <div key={term} className="grid gap-x-6 py-2.5 sm:grid-cols-[9rem_1fr]">
-                <dt className="font-semibold">{term}</dt>
+              <div key={term} className="sm:flex sm:gap-6">
+                <dt className="w-36 shrink-0 font-bold">{term}</dt>
                 <dd>{meaning}</dd>
               </div>
             ))}
           </dl>
           <p>
             Building height follows the square root of the line count, so a file with four times the
-            lines is twice as tall. Otherwise one huge file would flatten the rest of the city. The
-            scale bar in each city shows what the heights stand for.
+            lines is twice as tall. Otherwise one huge file would flatten the rest of the city. On the
+            walls, every full row of windows is one floor, and the map key says how many lines the
+            first floor stands for.
           </p>
         </Section>
 
@@ -66,7 +95,7 @@ export default function About() {
             changes every day. Files that are long and change often are where maintenance problems
             tend to collect. The score finds them in three steps:
           </p>
-          <ol className="list-decimal space-y-1.5 pl-5 marker:text-survey">
+          <ol className="list-decimal space-y-1.5 pl-5 marker:text-moss">
             <li>
               Compare the file&apos;s length with the longest file in the repository, from 0 to 1.
               This uses a logarithm, so one enormous file doesn&apos;t push every other file toward 0.
@@ -84,14 +113,14 @@ export default function About() {
         </Section>
 
         <Section title="Limits">
-          <ul className="list-disc space-y-1.5 pl-5 marker:text-survey">
+          <ul className="list-disc space-y-1.5 pl-5 marker:text-moss">
             <li>
               Repositories can have up to {LIMITS.repoMegabytes} MB and {formatNumber(LIMITS.files)}{' '}
               files.
             </li>
             <li>
               Only the latest {formatNumber(LIMITS.commits)} commits are read. When a repository has
-              more, its title block says that the history is truncated.
+              more, a note below its welcome sign says that the history is truncated.
             </li>
             <li>An analysis stops after {LIMITS.timeoutSeconds} seconds.</li>
             <li>
@@ -125,7 +154,7 @@ export default function About() {
               <li key={name}>
                 <a
                   href={url}
-                  className="font-semibold underline decoration-survey underline-offset-4"
+                  className={textLink}
                 >
                   {name}
                 </a>
@@ -142,7 +171,7 @@ export default function About() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-12 space-y-4">
-      <h2 className="text-title font-semibold font-stretch-expanded">{title}</h2>
+      <h2 className="text-title leading-tight font-extrabold">{title}</h2>
       {children}
     </section>
   )

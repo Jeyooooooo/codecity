@@ -17,7 +17,7 @@ export default function LiveCity({ analysis, insets }: { analysis: Analysis; ins
   const layer = useMemo(
     () =>
       createLayer(
-        'plain',
+        'purpose',
         analysis,
         layout.buildings.map((building) => building.file),
       ),
@@ -46,7 +46,6 @@ export default function LiveCity({ analysis, insets }: { analysis: Analysis; ins
       <CityScene
         layout={layout}
         layer={layer}
-        name={analysis.repo}
         insets={insets}
         rotating={!touched && visible}
         pageScrolls

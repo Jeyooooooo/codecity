@@ -4,9 +4,9 @@ import { formatNumber } from '../format'
 import { colors, fonts } from '../theme'
 import type { Summary } from '../types/analysis'
 
-const ROW_HEIGHT = 26
+const ROW_HEIGHT = 27
 const LABEL_WIDTH = 118
-const TEXT = { fill: colors.model, fontFamily: fonts.sans, fontSize: 13 }
+const TEXT = { fill: colors.ink, fontFamily: fonts.sans, fontSize: 14 }
 
 /** Share of lines per language, in the colors of the language layer. */
 export function LanguageChart({ summary }: { summary: Summary }) {
@@ -21,7 +21,7 @@ export function LanguageChart({ summary }: { summary: Summary }) {
           data={rows}
           style={{ width: '100%', height: rows.length * ROW_HEIGHT }}
           margin={{ top: 0, right: 48, bottom: 0, left: 0 }}
-          barSize={12}
+          barSize={14}
           accessibilityLayer={false}
         >
           <XAxis type="number" domain={[0, 'dataMax']} hide />
@@ -30,15 +30,16 @@ export function LanguageChart({ summary }: { summary: Summary }) {
             dataKey="label"
             width={LABEL_WIDTH}
             interval={0}
-            axisLine={{ stroke: colors.survey }}
+            axisLine={false}
             tickLine={false}
             tick={{ ...TEXT, textAnchor: 'start', dx: 8 - LABEL_WIDTH }}
           />
-          {/* The outline keeps the dark colors visible on the dark panel. */}
+          {/* The outline keeps the pale colors visible on the white panel. */}
           <Bar
             dataKey="lines"
-            stroke={colors.survey}
+            stroke={colors.moss}
             strokeWidth={1}
+            radius={[0, 6, 6, 0]}
             minPointSize={2}
             isAnimationActive={false}
           >

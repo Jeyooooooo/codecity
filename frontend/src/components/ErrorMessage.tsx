@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import type { ApiError, ApiErrorKind } from '../api/client'
 import { RepoInput } from './RepoInput'
+import { primaryButton, textLink } from './styles'
 
 const TITLES: Record<ApiErrorKind, string> = {
   invalid: 'Not a GitHub repository',
@@ -30,31 +31,26 @@ interface ErrorMessageProps {
 }
 
 export function ErrorMessage({ error, repo, onRetry }: ErrorMessageProps) {
-  const canRetry = CAN_RETRY.has(error.kind)
   return (
-    <section className="w-full max-w-xl rounded border border-survey bg-plan-deep p-6">
+    <section className="w-full max-w-2xl">
       <div role="alert">
-        <h1 className="text-title leading-tight font-semibold font-stretch-expanded">
+        <h1 className="text-display leading-[1.05] font-black text-balance max-lg:text-title">
           {TITLES[error.kind]}
         </h1>
-        <p className="mt-1 wrap-anywhere text-survey">{repo}</p>
-        <p className="mt-4">{error.message}</p>
+        <p className="mt-2 text-lead font-semibold wrap-anywhere text-moss">{repo}</p>
+        <p className="mt-5 text-lead">{error.message}</p>
       </div>
-      <div className="mt-6">
-        {canRetry ? (
-          <button
-            type="button"
-            onClick={onRetry}
-            className="cursor-pointer rounded border border-flag bg-flag px-5 py-2.5 font-semibold text-plan-deep hover:border-model hover:bg-model"
-          >
+      <div className="mt-7 max-w-xl">
+        {CAN_RETRY.has(error.kind) ? (
+          <button type="button" onClick={onRetry} className={primaryButton}>
             Try again
           </button>
         ) : (
           <RepoInput initialValue={error.kind === 'too-large' ? '' : repo} />
         )}
       </div>
-      <p className="mt-5 border-t border-survey/40 pt-4">
-        <Link to="/#showcase" className="underline decoration-survey underline-offset-4">
+      <p className="mt-7">
+        <Link to="/#showcase" className={textLink}>
           Open a city from the showcase
         </Link>
       </p>

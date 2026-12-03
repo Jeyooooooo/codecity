@@ -2,12 +2,13 @@ import { OrbitControls } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useRef, type ComponentRef } from 'react'
 import { MathUtils, Spherical, Vector3, type PerspectiveCamera } from 'three'
+import { coastAngle } from './coast'
 import type { Building, CityLayout } from './layout'
 
 export const FIELD_OF_VIEW = 30 // a long lens keeps verticals nearly parallel, like a model photo
 
-const START_DIRECTION = new Vector3(0.55, 0.72, 1).normalize() // from the center to the camera
-const START_MARGIN = 1.12
+const START_DIRECTION = new Vector3(0.35, 0.86, 1).normalize() // from the center to the camera
+const START_MARGIN = 1.06
 const MAX_POLAR_ANGLE = MathUtils.degToRad(84) // stops just above the ground
 
 const GLIDE_S = 0.9
@@ -65,6 +66,7 @@ export function CameraControls({
   const startDistance = useStartDistance(layout, insets)
   const glide = useRef<Glide | null>(null)
   const shownInsets = useRef(insets)
+  const hasMoved = useRef(false) // by the user, or to a building
 
   useLayoutEffect(() => {
     camera.position.copy(START_DIRECTION).multiplyScalar(startDistance)
@@ -80,8 +82,26 @@ export function CameraControls({
     invalidate()
   }, [camera, size, insets, invalidate])
 
+  // Show the whole island again when a panel opens or closes, unless the user chose another view.
+  const fittedInsets = useRef(insets)
+  useEffect(() => {
+    if (fittedInsets.current === insets) return
+    fittedInsets.current = insets
+    if (hasMoved.current || rotating || pageScrolls) return
+    const { target } = controls.current
+    glide.current = {
+      time: reducedMotion ? GLIDE_S : 0,
+      fromTarget: target.clone(),
+      toTarget: new Vector3(),
+      fromOffset: camera.position.clone().sub(target),
+      toOffset: START_DIRECTION.clone().multiplyScalar(fitDistance(layout, insets, size)),
+    }
+    invalidate()
+  }, [insets])
+
   useEffect(() => {
     if (!glideTo) return
+    hasMoved.current = true
     const { target } = controls.current
     const { building } = glideTo
     glide.current = {
@@ -128,9 +148,8 @@ export function CameraControls({
   const keepTargetInCity = () => {
     const { target } = controls.current
     const before = target.clone()
-    target.x = MathUtils.clamp(target.x, -layout.width / 2, layout.width / 2)
-    target.z = MathUtils.clamp(target.z, -layout.depth / 2, layout.depth / 2)
     target.y = 0
+    target.clampLength(0, layout.radius)
     camera.position.add(target).sub(before) // move together, so the view doesn't turn
   }
 
@@ -146,8 +165,11 @@ export function CameraControls({
       zoomToCursor
       maxPolarAngle={MAX_POLAR_ANGLE}
       minDistance={Math.min(5, startDistance / 2)}
-      maxDistance={startDistance * 1.8}
-      onStart={() => (glide.current = null)} // the user takes over
+      maxDistance={startDistance * 2.6}
+      onStart={() => {
+        glide.current = null // the user takes over
+        hasMoved.current = true
+      }}
       onChange={keepTargetInCity}
     />
   )
@@ -162,7 +184,7 @@ function viewOf(
 ): Vector3 {
   const view = new Spherical().setFromVector3(camera.position.clone().sub(target))
   view.phi = MathUtils.clamp(view.phi, ...GLIDE_POLAR_ANGLES)
-  const roof = building.y + building.height
+  const roof = building.y + building.height + building.roof
   const narrowScreen = Math.max(1, 0.9 / camera.aspect)
   view.radius = Math.min(startDistance, Math.max(GLIDE_MIN_DISTANCE, roof * 7) * narrowScreen)
   return new Vector3().setFromSpherical(view)
@@ -194,39 +216,35 @@ function centerBetweenPanels(
 export function useStartDistance(layout: CityLayout, insets: Insets): number {
   const size = useThree((state) => state.size)
   const distance = useRef<number>(null)
-  distance.current ??= fitDistance(
-    layout,
-    Math.max(0.3, (size.width - insets.left - insets.right) / size.width),
-    Math.max(0.3, (size.height - insets.top - insets.bottom) / size.height),
-    size.width / size.height,
-  )
+  distance.current ??= fitDistance(layout, insets, size)
   return distance.current
 }
 
 function fitDistance(
   layout: CityLayout,
-  freeWidth: number, // shares of the window, 0 to 1
-  freeHeight: number,
-  aspect: number,
+  insets: Insets,
+  { width, height }: { width: number; height: number },
 ): number {
+  const freeWidth = Math.max(0.2, (width - insets.left - insets.right) / width)
+  const freeHeight = Math.max(0.2, (height - insets.top - insets.bottom) / height)
   const tan = Math.tan(MathUtils.degToRad(FIELD_OF_VIEW / 2))
-  const tanX = tan * aspect * freeWidth
+  const tanX = (tan * freeWidth * width) / height
   const tanY = tan * freeHeight
   const right = new Vector3(0, 1, 0).cross(START_DIRECTION).normalize()
   const up = START_DIRECTION.clone().cross(right)
 
   let distance = 0
-  for (const x of [-layout.width / 2, layout.width / 2]) {
-    for (const y of [0, layout.maxHeight]) {
-      for (const z of [-layout.depth / 2, layout.depth / 2]) {
-        const corner = new Vector3(x, y, z)
-        const sideways = Math.max(
-          Math.abs(corner.dot(right)) / tanX,
-          Math.abs(corner.dot(up)) / tanY,
-        )
-        distance = Math.max(distance, sideways + corner.dot(START_DIRECTION))
-      }
+  layout.coast.forEach((shore, i) => {
+    const angle = coastAngle(i)
+    // The tallest buildings stand in the middle, so the height only matters there.
+    for (const [radius, y] of [
+      [shore * 1.02 + 1, 0],
+      [shore * 0.7, layout.maxHeight],
+    ]) {
+      const point = new Vector3(Math.sin(angle) * radius, y, Math.cos(angle) * radius)
+      const sideways = Math.max(Math.abs(point.dot(right)) / tanX, Math.abs(point.dot(up)) / tanY)
+      distance = Math.max(distance, sideways + point.dot(START_DIRECTION))
     }
-  }
+  })
   return distance * START_MARGIN
 }

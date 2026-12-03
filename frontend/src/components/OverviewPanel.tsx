@@ -24,11 +24,11 @@ export default function OverviewPanel({ id, analysis, onClose }: OverviewPanelPr
   ] as const
   return (
     <Panel id={id} title="Overview" closeLabel="Close overview" onClose={onClose}>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 tabular-nums">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 tabular-nums">
         {stats.map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-note text-survey">{label}</dt>
-            <dd className="text-lead font-semibold">{formatNumber(value)}</dd>
+          <div key={label} className="flex flex-col-reverse">
+            <dt className="text-note leading-tight text-moss">{label}</dt>
+            <dd className="text-title leading-tight font-extrabold">{formatNumber(value)}</dd>
           </div>
         ))}
       </dl>
@@ -39,7 +39,7 @@ export default function OverviewPanel({ id, analysis, onClose }: OverviewPanelPr
       )}
       {weeks.length > 0 && (
         <Section title="Commits per week">
-          <p className="mb-1 text-note text-survey">
+          <p className="mb-2 text-note text-moss">
             {busiestWeek(weeks)}
             {summary.historyTruncated &&
               ` Covers the latest ${formatCount(summary.commitsAnalyzed, 'commit')} only.`}
@@ -58,8 +58,8 @@ function busiestWeek(weeks: WeekOfCommits[]): string {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-4 border-t border-survey/40 pt-3">
-      <h3 className="mb-2 font-semibold">{title}</h3>
+    <section className="mt-7">
+      <h3 className="mb-2 text-lead font-bold">{title}</h3>
       {children}
     </section>
   )

@@ -53,7 +53,7 @@ export function SearchBox({ paths, onPickFile, onOpenRepo }: SearchBoxProps) {
 
   return (
     <div
-      className="relative min-w-0 flex-1 lg:w-88 lg:flex-none"
+      className="relative min-w-0 flex-1"
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setOpen(false)}
     >
       <input
@@ -64,7 +64,7 @@ export function SearchBox({ paths, onPickFile, onOpenRepo }: SearchBoxProps) {
         aria-controls={`${id}-results`}
         aria-autocomplete="list"
         aria-activedescendant={expanded && optionCount > 0 ? `${id}-${active}` : undefined}
-        placeholder="Search owner/repo or file"
+        placeholder="File or owner/repo"
         autoComplete="off"
         spellCheck={false}
         value={query}
@@ -75,11 +75,11 @@ export function SearchBox({ paths, onPickFile, onOpenRepo }: SearchBoxProps) {
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={handleKeyDown}
-        className="h-full w-full bg-transparent px-3 py-2 placeholder:text-survey focus-visible:-outline-offset-2"
+        className="w-full rounded-full bg-paper px-4 pt-2.5 pb-2 leading-tight placeholder:text-moss"
       />
       <div
         hidden={!expanded}
-        className="absolute inset-x-0 top-full z-10 mt-2 rounded border border-survey bg-plan-deep max-lg:fixed max-lg:inset-x-2 max-lg:top-14 max-lg:mt-0"
+        className="absolute top-full left-0 z-10 mt-2 w-96 rounded-panel bg-paper p-2 max-lg:fixed max-lg:inset-x-3 max-lg:top-16 max-lg:mt-0 max-lg:w-auto"
       >
         <ul id={`${id}-results`} role="listbox" aria-label="Search results">
           {repo ? (
@@ -98,15 +98,15 @@ export function SearchBox({ paths, onPickFile, onOpenRepo }: SearchBoxProps) {
                 onPick={() => pick(i)}
                 onPointAt={() => setActive(i)}
               >
-                <span className="block truncate font-mono">{fileName(paths[index])}</span>
-                <span className="block truncate font-mono text-note text-survey">
+                <span className="block truncate font-mono font-semibold">{fileName(paths[index])}</span>
+                <span className="block truncate font-mono text-note text-moss">
                   {folderOf(paths[index]) || 'top level'}
                 </span>
               </Option>
             ))
           )}
         </ul>
-        <p role="status" className="px-3 py-2 text-note text-survey empty:hidden">
+        <p role="status" className="px-3 pt-2 pb-1 text-note text-moss empty:hidden">
           {expanded && resultNote(query.trim(), matches.length)}
         </p>
       </div>
@@ -139,7 +139,7 @@ function Option({ id, active, onPick, onPointAt, children }: OptionProps) {
       onPointerDown={(event) => event.preventDefault()} // keep focus in the text field
       onPointerMove={onPointAt}
       onClick={onPick}
-      className="cursor-pointer border-l-2 border-transparent px-3 py-1.5 aria-selected:border-flag aria-selected:bg-plan"
+      className="cursor-pointer rounded-sign px-3 pt-2 pb-1.5 leading-snug aria-selected:bg-mist"
     >
       {children}
     </li>

@@ -1,128 +1,119 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { CanvasTexture, SRGBColorSpace, Vector3, type PerspectiveCamera } from 'three'
-import { colors, fonts } from '../theme'
+import { useEffect, useRef } from 'react'
+import { MathUtils, Vector3, type PerspectiveCamera } from 'three'
 import type { District } from './layout'
 
-const MIN_READABLE_PX = 9 // a name appears once its letters would be about this tall
-const MAX_LABELS = 40
-const TEXT_SHARE = 0.62 // how much of the platform edge the line of text fills
-const TEXTURE_PX = 64
-const FONT = `500 ${TEXTURE_PX * 0.72}px ${fonts.mono}`
+const MAX_LABELS = 22
+const MIN_RADIUS_PX = 42 // smaller neighborhoods stay unnamed
 
-/** Folder names lying on the front edge of their platforms, shown only when zoomed in enough. */
-export function DistrictLabels({ districts, rootName }: { districts: District[]; rootName: string }) {
-  const [visible, setVisible] = useState<number[]>([])
-  const [fontReady, setFontReady] = useState(false)
-  const [flipped, setFlipped] = useState(false)
-  const size = useThree((state) => state.size)
-  const invalidate = useThree((state) => state.invalidate)
+/** Small road signs: filled for top-level folders, white for the folders inside them. */
+const SIGNS = {
+  main: {
+    className: 'border-paper bg-sign px-3 pt-1.5 pb-1 text-body text-paper',
+    letterPx: 9.5,
+    paddingPx: 14,
+    heightPx: 32,
+  },
+  nested: {
+    className: 'border-sign bg-paper px-2 pt-1 pb-0.5 text-note text-ink',
+    letterPx: 8.2,
+    paddingPx: 10,
+    heightPx: 25,
+  },
+}
+const SHARED_CLASSES =
+  'absolute top-0 left-0 rounded border-2 leading-none font-bold whitespace-nowrap'
+
+/**
+ * Folder names, as on a map: the largest neighborhoods first, and none on top of another. They're
+ * plain page elements, because text in the page stays sharp and always faces the viewer.
+ */
+export function DistrictLabels({ districts }: { districts: District[] }) {
+  const gl = useThree((state) => state.gl)
+  const labels = useRef<HTMLElement[]>([])
   const lastView = useRef('')
 
-  // Canvas text doesn't wait for web fonts by itself.
   useEffect(() => {
-    document.fonts.load(FONT).finally(() => setFontReady(true))
-  }, [])
-  useEffect(() => invalidate(), [visible, fontReady, flipped, invalidate])
+    const layer = document.createElement('div')
+    layer.setAttribute('aria-hidden', 'true')
+    layer.className = 'pointer-events-none absolute inset-0 overflow-hidden'
+    labels.current = Array.from({ length: MAX_LABELS }, () => {
+      const label = document.createElement('span')
+      label.hidden = true
+      return layer.appendChild(label)
+    })
+    gl.domElement.parentElement!.append(layer)
+    lastView.current = ''
+    return () => layer.remove()
+  }, [gl, districts])
 
-  useFrame(({ camera }) => {
-    const view = [...camera.position.toArray(), size.height].map((n) => n.toFixed(2)).join()
+  useFrame((state) => {
+    const camera = state.camera as PerspectiveCamera
+    const view = [...camera.matrixWorld.elements, ...camera.projectionMatrix.elements].join()
     if (view === lastView.current) return
     lastView.current = view
-
-    const next = readableLabels(districts, camera as PerspectiveCamera, size.height)
-    setVisible((current) => (current.join() === next.join() ? current : next))
-    // Turn the names around when the city is viewed from behind.
-    setFlipped(camera.getWorldDirection(new Vector3()).z > 0)
+    const chosen = chooseLabels(districts, camera, state.size)
+    labels.current.forEach((label, i) => {
+      label.hidden = !chosen[i]
+      if (!chosen[i]) return
+      const { name, sign, x, y } = chosen[i]
+      label.className = `${SHARED_CLASSES} ${sign.className}`
+      if (label.textContent !== name) label.textContent = name
+      label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`
+    })
   })
-
-  if (!fontReady) return null
-  return visible.map((i) => (
-    <Label
-      key={i}
-      district={districts[i]}
-      text={i === 0 ? rootName : districts[i].name}
-      flipped={flipped}
-    />
-  ))
+  return null
 }
 
-/** The nearest labels that are large enough on screen, in a stable order. */
-function readableLabels(
+interface PlacedLabel {
+  name: string
+  sign: (typeof SIGNS)[keyof typeof SIGNS]
+  x: number
+  y: number
+  halfWidth: number
+}
+
+const point = new Vector3()
+
+function chooseLabels(
   districts: District[],
   camera: PerspectiveCamera,
-  screenHeight: number,
-): number[] {
-  const pixelsPerUnit = screenHeight / (2 * Math.tan((camera.fov * Math.PI) / 360))
-  const { x, y, z } = camera.position
-  return districts
-    .map((district, index) => {
-      // Distance to the closest point of the front edge, not to its center
-      const dx = Math.max(0, Math.abs(x - district.x) - district.width / 2)
-      const distance = Math.hypot(dx, y - district.y, z - (district.z + district.depth / 2))
-      return { index, distance, px: (district.labelMargin * TEXT_SHARE * pixelsPerUnit) / distance }
+  { width, height }: { width: number; height: number },
+): PlacedLabel[] {
+  const pixelsPerUnit = height / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)))
+  const placed: PlacedLabel[] = []
+  const candidates = districts
+    .slice(1) // the repository has its own sign
+    .map((district) => {
+      const { x, y, z, radius } = district
+      const distance = camera.position.distanceTo(point.set(x, y, z))
+      return { district, radiusPx: (radius * pixelsPerUnit) / distance }
     })
-    .filter(({ px }) => px * 0.72 >= MIN_READABLE_PX)
-    .sort((a, b) => a.distance - b.distance)
-    .slice(0, MAX_LABELS)
-    .map(({ index }) => index)
-    .sort((a, b) => a - b)
-}
+    .filter(({ radiusPx }) => radiusPx >= MIN_RADIUS_PX)
+    .sort((a, b) => b.radiusPx - a.radiusPx)
 
-interface LabelProps {
-  district: District
-  text: string
-  flipped: boolean
-}
-
-function Label({ district, text, flipped }: LabelProps) {
-  const height = district.labelMargin * TEXT_SHARE
-  const inset = 0.3
-  const maxWidth = district.width - 2 * inset
-  const label = useMemo(() => drawText(text, maxWidth / height), [text, maxWidth, height])
-  useEffect(() => () => label?.texture.dispose(), [label])
-  if (!label) return null
-
-  const width = label.aspect * height
-  const left = district.x - district.width / 2 + inset + width / 2
-  const right = district.x + district.width / 2 - inset - width / 2
-  return (
-    <mesh
-      // Left-aligned from whichever side the viewer is on
-      position={[
-        flipped ? right : left,
-        district.y + district.height + 0.005,
-        district.z + district.depth / 2 - district.labelMargin / 2,
-      ]}
-      rotation={[-Math.PI / 2, 0, flipped ? Math.PI : 0]}
-    >
-      <planeGeometry args={[width, height]} />
-      <meshBasicMaterial map={label.texture} transparent depthWrite={false} />
-    </mesh>
-  )
-}
-
-/** Draw text on a transparent texture, shortened to fit. Returns null if nothing useful fits. */
-function drawText(text: string, maxAspect: number) {
-  const canvas = document.createElement('canvas')
-  const context = canvas.getContext('2d')!
-  context.font = FONT
-  const maxWidth = maxAspect * TEXTURE_PX
-  let shown = text
-  while (shown.length > 2 && context.measureText(shown).width > maxWidth) {
-    shown = `${shown.replace(/…$/, '').slice(0, -1)}…`
+  for (const { district, radiusPx } of candidates) {
+    const sign = district.depth === 1 ? SIGNS.main : SIGNS.nested
+    const halfWidth = (district.name.length * sign.letterPx) / 2 + sign.paddingPx
+    if (halfWidth > radiusPx * 1.3) continue
+    // At the edge nearest to the viewer, where no building of the neighborhood is in the way
+    const toViewerX = camera.position.x - district.x
+    const toViewerZ = camera.position.z - district.z
+    const reach = district.radius / Math.hypot(toViewerX, toViewerZ)
+    point.set(district.x + toViewerX * reach, district.y, district.z + toViewerZ * reach)
+    point.project(camera)
+    if (point.z > 1) continue // behind the viewer
+    const x = ((point.x + 1) / 2) * width
+    const y = ((1 - point.y) / 2) * height
+    const halfHeight = sign.heightPx / 2
+    if (x < halfWidth || x > width - halfWidth || y < halfHeight || y > height - halfHeight) continue
+    const isFree = placed.every(
+      (other) =>
+        Math.abs(other.x - x) > other.halfWidth + halfWidth ||
+        Math.abs(other.y - y) > (other.sign.heightPx + sign.heightPx) / 2 + 2,
+    )
+    if (isFree) placed.push({ name: district.name, sign, x, y, halfWidth })
+    if (placed.length === MAX_LABELS) break
   }
-  if (shown !== text && shown.length < 4) return null
-
-  canvas.width = Math.ceil(context.measureText(shown).width)
-  canvas.height = TEXTURE_PX
-  context.font = FONT // resizing a canvas resets its settings
-  context.textBaseline = 'middle'
-  context.fillStyle = colors['plan-deep']
-  context.fillText(shown, 0, TEXTURE_PX / 2)
-
-  const texture = new CanvasTexture(canvas)
-  texture.colorSpace = SRGBColorSpace
-  texture.anisotropy = 8 // keeps text sharp at low viewing angles
-  return { texture, aspect: canvas.width / canvas.height }
+  return placed
 }

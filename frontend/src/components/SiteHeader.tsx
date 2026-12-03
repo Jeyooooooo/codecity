@@ -1,23 +1,20 @@
 import { Link, NavLink } from 'react-router'
 import { APP_NAME } from '../config'
 
-export function HomeLink() {
+export function HomeLink({ className = 'rounded pt-1 text-title leading-none' }) {
   return (
-    <Link
-      to="/"
-      className="flex shrink-0 items-center px-4 py-2 text-lead font-bold font-stretch-expanded focus-visible:-outline-offset-2 max-lg:px-3 max-lg:text-body"
-    >
+    <Link to="/" className={`shrink-0 font-black ${className}`}>
       {APP_NAME}
     </Link>
   )
 }
 
-/** The bar at the top of every page except the city, which has search and panels instead. */
+/** The top of every page except the city, which has search and panels instead. */
 export function SiteHeader() {
   return (
-    <header className="flex w-fit divide-x divide-survey/60 rounded border border-survey bg-plan-deep">
+    <header className="flex items-center justify-between gap-6 px-10 py-7 max-lg:px-5 max-lg:py-4">
       <HomeLink />
-      <nav aria-label="Main" className="flex divide-x divide-survey/60">
+      <nav aria-label="Main" className="flex gap-7 font-semibold max-lg:gap-5">
         <Link to="/#showcase" className={LINK}>
           Showcase
         </Link>
@@ -30,4 +27,4 @@ export function SiteHeader() {
 }
 
 const LINK =
-  'flex items-center px-4 py-2 text-survey hover:text-model focus-visible:-outline-offset-2 aria-[current=page]:text-model max-lg:px-3'
+  'rounded decoration-2 underline-offset-6 hover:underline aria-[current=page]:underline aria-[current=page]:decoration-pin'

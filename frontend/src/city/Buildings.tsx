@@ -1,30 +1,33 @@
 import { Line, useCursor } from '@react-three/drei'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { Color, EdgesGeometry, Vector3, type InstancedMesh, type Object3D } from 'three'
+import { Color, InstancedBufferAttribute, InstancedMesh, type Group } from 'three'
 import { colors } from '../theme'
-import { pickBox, placeBox, unitBox } from './boxes'
+import { KIND_IDS } from './kinds'
 import type { Building } from './layout'
+import { buildingEdges, createBuildingMaterial, depthMaterial, MODELS } from './models'
+import { pickBuilding, placeBuilding } from './placement'
+import { hashText } from './random'
 
 const RISE_S = 1.5 // the whole city
-const RISE_ONE_S = 0.6 // one district
-const COLOR_BLEND_S = 0.3
+const RISE_ONE_S = 0.6 // one neighborhood
+export const COLOR_BLEND_S = 0.3
 const LIFT_S = 0.12
-const LIFT_HEIGHT = 0.12
+const LIFT_HEIGHT = 0.14
 
 // After the scene has been idle, the first frame reports the whole idle time. Limit it so that
 // animations don't skip ahead.
-const MAX_FRAME_S = 0.05
+export const MAX_FRAME_S = 0.05
 
-const flagColor = new Color(colors.flag)
+const pinColor = new Color(colors.pin)
 const easeOut = (t: number) => 1 - (1 - t) ** 3
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t))
 
 interface BuildingsProps {
   buildings: Building[]
   districtCount: number
-  /** The active layer's color for each building. */
-  layerColors: Color[]
+  /** The active layer's color for each building, or null to show them in their own materials. */
+  layerColors: Color[] | null
   hovered: number | null
   selected: number | null
   reducedMotion: boolean
@@ -32,7 +35,7 @@ interface BuildingsProps {
   onSelect?: (index: number) => void
 }
 
-/** All buildings in one InstancedMesh, so the whole city takes a single draw call. */
+/** One InstancedMesh per kind of building, so the whole city takes four draw calls. */
 export function Buildings({
   buildings,
   districtCount,
@@ -43,52 +46,74 @@ export function Buildings({
   onHover,
   onSelect,
 }: BuildingsProps) {
-  const mesh = useRef<InstancedMesh>(null!)
-  const hoverOutline = useRef<Object3D>(null)
-  const selectOutline = useRef<Object3D>(null)
+  const hoverOutline = useRef<Group>(null)
+  const selectOutline = useRef<Group>(null)
   const { gl, invalidate } = useThree()
   useCursor(hovered !== null && onSelect !== undefined)
 
-  const instanceColors = useMemo(() => new Float32Array(buildings.length * 3), [buildings])
+  const { meshes, meshOf, slotOf } = useMemo(() => createMeshes(buildings), [buildings])
+  useEffect(() => () => meshes.forEach(disposeMesh), [meshes])
+
   const animation = useRef({
     riseTime: 0,
     blendTime: COLOR_BLEND_S,
-    fromColors: new Float32Array(0),
-    toColors: new Float32Array(0),
+    current: new Float32Array(0), // 4 numbers per building: wall color, share of own materials
+    from: new Float32Array(0),
+    to: new Float32Array(0),
     lifts: new Map<number, number>(), // raised buildings: index -> 0 to 1
   })
+
+  const showPaint = () => {
+    const { current } = animation.current
+    buildings.forEach((_, i) => {
+      const paint = meshOf[i].geometry.attributes.paint as InstancedBufferAttribute
+      paint.array.set(current.subarray(i * 4, i * 4 + 4), slotOf[i] * 4)
+    })
+    meshes.forEach((mesh) => (mesh.geometry.attributes.paint.needsUpdate = true))
+  }
 
   // A new layer or selection sets target colors. The frame loop blends toward them.
   useLayoutEffect(() => {
     const state = animation.current
-    const isFirst = state.toColors.length === 0
-    const target = new Float32Array(buildings.length * 3)
-    layerColors.forEach((color, i) => (i === selected ? flagColor : color).toArray(target, i * 3))
-    state.fromColors = instanceColors.slice()
-    state.toColors = target
+    const isFirst = state.to.length !== buildings.length * 4
+    const target = new Float32Array(buildings.length * 4)
+    const own = new Color()
+    buildings.forEach((building, i) => {
+      const data = i === selected ? pinColor : layerColors?.[i]
+      ;(data ?? own.set(building.wallColor)).toArray(target, i * 4)
+      target[i * 4 + 3] = data ? 0 : 1
+    })
+    state.from = isFirst ? target : state.current.slice()
+    state.to = target
     state.blendTime = isFirst || reducedMotion ? COLOR_BLEND_S : 0
     if (state.blendTime === COLOR_BLEND_S) {
-      instanceColors.set(target)
-      mesh.current.instanceColor!.needsUpdate = true
+      state.current = target.slice()
+      showPaint()
     }
     invalidate()
-  }, [buildings, instanceColors, layerColors, selected, reducedMotion, invalidate])
+  }, [buildings, meshes, layerColors, selected, reducedMotion, invalidate])
 
   useEffect(() => invalidate(), [hovered, invalidate])
 
   useFrame((_, frameTime) => {
     const state = animation.current
     const dt = Math.min(frameTime, MAX_FRAME_S)
-    const matrices = mesh.current.instanceMatrix
     let moved = false
+
+    const place = (i: number) => {
+      const building = buildings[i]
+      const risen = riseProgress(state.riseTime, building, districtCount)
+      const height = Math.max(0.001, building.height * risen)
+      // Before its turn, a building waits underground together with its roof.
+      const lift = (state.lifts.get(i) ?? 0) * LIFT_HEIGHT - (1 - risen) * (building.roof + 0.05)
+      placeBuilding(meshOf[i].instanceMatrix.array, slotOf[i], building, height, lift)
+      meshOf[i].instanceMatrix.needsUpdate = true
+      moved = true
+    }
 
     if (state.riseTime < RISE_S) {
       state.riseTime = reducedMotion ? RISE_S : Math.min(RISE_S, state.riseTime + dt)
-      buildings.forEach((building, i) => {
-        const height = building.height * riseProgress(state.riseTime, building, districtCount)
-        placeBox(matrices.array, i, building, Math.max(height, 0.001))
-      })
-      moved = true
+      buildings.forEach((_, i) => place(i))
     }
 
     if (hovered !== null && !state.lifts.has(hovered)) state.lifts.set(hovered, 0)
@@ -99,24 +124,19 @@ export function Buildings({
       const next = clamp01(lift + (target ? step : -step))
       if (next === 0) state.lifts.delete(i)
       else state.lifts.set(i, next)
-      const height = buildings[i].height * riseProgress(state.riseTime, buildings[i], districtCount)
-      placeBox(matrices.array, i, buildings[i], Math.max(height, 0.001), next * LIFT_HEIGHT)
-      moved = true
+      place(i)
     }
 
-    if (moved) {
-      matrices.needsUpdate = true
-      gl.shadowMap.needsUpdate = true
-    }
+    if (moved) gl.shadowMap.needsUpdate = true
 
     const blending = state.blendTime < COLOR_BLEND_S
     if (blending) {
       state.blendTime = Math.min(COLOR_BLEND_S, state.blendTime + dt)
       const t = state.blendTime / COLOR_BLEND_S
-      for (let i = 0; i < instanceColors.length; i++) {
-        instanceColors[i] = state.fromColors[i] + (state.toColors[i] - state.fromColors[i]) * t
+      for (let i = 0; i < state.current.length; i++) {
+        state.current[i] = state.from[i] + (state.to[i] - state.from[i]) * t
       }
-      mesh.current.instanceColor!.needsUpdate = true
+      showPaint()
     }
 
     for (const [outline, index] of [
@@ -124,9 +144,9 @@ export function Buildings({
       [selectOutline.current, selected],
     ] as const) {
       if (!outline || index === null) continue
-      const { x, y, z, width, height, depth } = buildings[index]
+      const { x, y, z, angle } = buildings[index]
       outline.position.set(x, y + (state.lifts.get(index) ?? 0) * LIFT_HEIGHT, z)
-      outline.scale.set(width, height, depth)
+      outline.rotation.y = angle
     }
 
     if (moved || blending) invalidate()
@@ -142,55 +162,80 @@ export function Buildings({
 
   return (
     <>
-      <instancedMesh
-        ref={mesh}
-        args={[unitBox, undefined, buildings.length]}
-        frustumCulled={false}
-        castShadow
-        receiveShadow
-        raycast={(raycaster, hits) => {
-          const hit = pickBox(raycaster.ray, buildings)
+      {meshes.map((mesh) => (
+        <primitive key={mesh.uuid} object={mesh} dispose={null} />
+      ))}
+      {/* Nothing to see: it receives the mouse for all buildings, whichever mesh they're in. */}
+      <mesh
+        visible={false}
+        raycast={function (this: InstancedMesh, raycaster, hits) {
+          const hit = pickBuilding(raycaster.ray, buildings)
           if (!hit) return
           const point = raycaster.ray.at(hit.distance, raycaster.ray.origin.clone())
-          hits.push({ distance: hit.distance, point, object: mesh.current, instanceId: hit.index })
+          hits.push({ distance: hit.distance, point, object: this, instanceId: hit.index })
         }}
         onPointerMove={handleMove}
         onPointerOut={() => onHover(null)}
         onClick={handleClick}
-      >
-        <meshStandardMaterial roughness={0.95} metalness={0} />
-        <instancedBufferAttribute attach="instanceColor" args={[instanceColors, 3]} />
-      </instancedMesh>
-      {selected !== null && <Outline ref={selectOutline} color={colors['plan-deep']} />}
+      />
+      {selected !== null && <Outline ref={selectOutline} building={buildings[selected]} />}
       {hovered !== null && hovered !== selected && (
-        <Outline ref={hoverOutline} color={outlineColorFor(layerColors[hovered])} />
+        <Outline ref={hoverOutline} building={buildings[hovered]} />
       )}
     </>
   )
 }
 
-/** Districts start one after another, and all finish by RISE_S. */
+function createMeshes(buildings: Building[]) {
+  const meshOf: InstancedMesh[] = []
+  const slotOf: number[] = []
+  const meshes = KIND_IDS.flatMap((kind) => {
+    const members = buildings.flatMap((building, i) => (building.kind === kind ? [i] : []))
+    if (members.length === 0) return []
+    const geometry = MODELS[kind].clone()
+    const roofs = new Float32Array(members.length * 4) // roof color, and a number to vary windows
+    const color = new Color()
+    members.forEach((i, slot) => {
+      color.set(buildings[i].roofColor).toArray(roofs, slot * 4)
+      roofs[slot * 4 + 3] = (hashText(buildings[i].file.path) % 1000) / 1000
+    })
+    geometry.setAttribute('roofPaint', new InstancedBufferAttribute(roofs, 4))
+    geometry.setAttribute(
+      'paint',
+      new InstancedBufferAttribute(new Float32Array(members.length * 4), 4),
+    )
+    const mesh = new InstancedMesh(geometry, createBuildingMaterial(kind), members.length)
+    mesh.customDepthMaterial = depthMaterial
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    mesh.frustumCulled = false
+    mesh.raycast = () => undefined
+    members.forEach((i, slot) => {
+      meshOf[i] = mesh
+      slotOf[i] = slot
+    })
+    return [mesh]
+  })
+  return { meshes, meshOf, slotOf }
+}
+
+function disposeMesh(mesh: InstancedMesh) {
+  mesh.geometry.dispose()
+  ;(mesh.material as { dispose: () => void }).dispose()
+  mesh.dispose()
+}
+
+/** Neighborhoods start one after another, and all finish by RISE_S. */
 function riseProgress(time: number, building: Building, districtCount: number): number {
   const order = districtCount > 1 ? building.district / (districtCount - 1) : 0
   return easeOut(clamp01((time - order * (RISE_S - RISE_ONE_S)) / RISE_ONE_S))
 }
 
-/** Dark lines on light buildings and light lines on dark ones. */
-function outlineColorFor(building: Color): string {
-  const brightness = 0.2126 * building.r + 0.7152 * building.g + 0.0722 * building.b
-  return brightness > 0.2 ? colors['plan-deep'] : colors.model
-}
-
-// The 12 edges of the unit box, as pairs of end points
-const edgePositions = new EdgesGeometry(unitBox).attributes.position
-const boxEdges = Array.from({ length: edgePositions.count }, (_, i) =>
-  new Vector3().fromBufferAttribute(edgePositions, i),
-)
-
-function Outline({ ref, color }: { ref: React.Ref<Object3D>; color: string }) {
+function Outline({ ref, building }: { ref: React.Ref<Group>; building: Building }) {
+  const points = useMemo(() => buildingEdges(building), [building])
   return (
     <group ref={ref}>
-      <Line points={boxEdges} segments lineWidth={2} color={color} />
+      <Line points={points} segments lineWidth={2} color={colors.ink} />
     </group>
   )
 }

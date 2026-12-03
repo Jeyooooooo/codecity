@@ -1,9 +1,9 @@
-import { ContactShadows, Grid } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Color, type DirectionalLight } from 'three'
 import { colors } from '../theme'
 import { useReducedMotion } from '../useMediaQuery'
+import { Borders } from './Borders'
 import { Buildings } from './Buildings'
 import {
   CameraControls,
@@ -14,16 +14,14 @@ import {
 } from './CameraControls'
 import type { Layer } from './colorModes'
 import { DistrictLabels } from './DistrictLabels'
-import { Districts } from './Districts'
 import { HoverLabel } from './HoverLabel'
+import { Land } from './Land'
 import type { Building, CityLayout } from './layout'
-import { SurveyPin } from './SurveyPin'
+import { MapPin } from './MapPin'
 
 interface CitySceneProps {
   layout: CityLayout
   layer: Layer
-  /** Written on the front edge of the city's base. */
-  name: string
   showLanguage?: boolean
   selected?: number | null // index into layout.buildings
   /** Without this, buildings can't be selected. */
@@ -43,7 +41,6 @@ const supports3D = () =>
 export function CityScene({
   layout,
   layer,
-  name,
   showLanguage = false,
   selected = null,
   onSelect,
@@ -56,7 +53,10 @@ export function CityScene({
   const [hovered, setHovered] = useState<number | null>(null)
   const reducedMotion = useReducedMotion()
   const layerColors = useMemo(
-    () => layout.buildings.map((building) => new Color(layer.colorOf(building.file))),
+    () => {
+      const { colorOf } = layer
+      return colorOf && layout.buildings.map((building) => new Color(colorOf(building.file)))
+    },
     [layout, layer],
   )
 
@@ -85,10 +85,15 @@ export function CityScene({
       className={pageScrolls ? '[&_canvas]:touch-pan-y!' : undefined}
       onPointerMissed={() => onSelect?.(null)}
     >
-      <Site layout={layout} insets={insets} />
+      <Sea layout={layout} insets={insets} />
       <Sun layout={layout} />
-      <Districts districts={layout.districts} />
-      <DistrictLabels districts={layout.districts} rootName={name} />
+      <Land
+        layout={layout}
+        quiet={layer.colorOf !== null}
+        reducedMotion={reducedMotion}
+      />
+      <Borders layout={layout} />
+      {onSelect && <DistrictLabels districts={layout.districts} />}
       {layout.buildings.length > 0 && (
         <Buildings
           buildings={layout.buildings}
@@ -101,7 +106,7 @@ export function CityScene({
           onSelect={onSelect}
         />
       )}
-      {selected !== null && <SurveyPin building={layout.buildings[selected]} />}
+      {selected !== null && <MapPin building={layout.buildings[selected]} />}
       {hovered !== null && (
         <HoverLabel
           building={layout.buildings[hovered]}
@@ -122,41 +127,13 @@ export function CityScene({
   )
 }
 
-// The grid sits under transparent shadows, so a softened line color is mixed here instead of
-// using transparency. Both ends are design tokens.
-const gridLine = (strength: number) =>
-  new Color(colors.plan).lerpColors(new Color(colors.plan), new Color(colors.survey), strength)
-const FINE_LINE = gridLine(0.3)
-const MAIN_LINE = gridLine(0.5)
-
-/** The blueprint: an endless ground in the page color, its grid, and the fog that hides its end. */
-function Site({ layout, insets }: { layout: CityLayout; insets: Insets }) {
+/** Open water that fades into the page color, so the island has no horizon behind it. */
+function Sea({ layout, insets }: { layout: CityLayout; insets: Insets }) {
   const distance = useStartDistance(layout, insets)
   return (
     <>
-      <color attach="background" args={[colors.plan]} />
-      <fog attach="fog" args={[colors.plan, distance * 1.4, distance * 4]} />
-      <Grid
-        infiniteGrid
-        cellSize={1}
-        cellThickness={0.6}
-        cellColor={FINE_LINE}
-        sectionSize={5}
-        sectionThickness={1}
-        sectionColor={MAIN_LINE}
-        fadeDistance={distance * 3}
-        fadeStrength={1.5}
-      />
-      <ContactShadows
-        frames={1} // the platforms never move, so one drawing is enough
-        position-y={-0.01} // it looks up from here, so it must be below the city's base
-        scale={layout.width * 1.6}
-        far={2}
-        blur={2.4}
-        opacity={0.75}
-        resolution={1024}
-        color={colors['plan-deep']}
-      />
+      <color attach="background" args={[colors.sea]} />
+      <fog attach="fog" args={[colors.sea, distance * 2.4, distance * 6]} />
     </>
   )
 }
@@ -173,7 +150,7 @@ const SKY_STRENGTH = 0.552
 function Sun({ layout }: { layout: CityLayout }) {
   const light = useRef<DirectionalLight>(null!)
   const { gl } = useThree()
-  const reach = (layout.width / 2) * Math.SQRT2 + 1
+  const reach = layout.radius * 1.15 + 4
 
   useLayoutEffect(() => {
     // Shadows are redrawn only when buildings move. Buildings sets needsUpdate.
@@ -202,8 +179,8 @@ function Sun({ layout }: { layout: CityLayout }) {
         shadow-camera-far={reach * 5}
       />
       <mesh rotation-x={-Math.PI / 2} position-y={0.008} receiveShadow>
-        <planeGeometry args={[layout.width * 2, layout.depth * 2]} />
-        <shadowMaterial color={colors['plan-deep']} opacity={0.55} depthWrite={false} />
+        <circleGeometry args={[layout.radius * 1.06 + 2.5, 64]} />
+        <shadowMaterial color={colors.ink} opacity={0.28} depthWrite={false} />
       </mesh>
     </>
   )

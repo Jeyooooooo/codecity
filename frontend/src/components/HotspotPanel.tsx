@@ -2,7 +2,7 @@ import { fileName, folderOf, formatCount } from '../format'
 import type { Hotspot } from '../types/analysis'
 import { Panel } from './Panel'
 
-interface SiteReportProps {
+interface HotspotPanelProps {
   id: string
   hotspots: Hotspot[]
   selectedPath: string | null
@@ -11,39 +11,39 @@ interface SiteReportProps {
 }
 
 /** The hotspot ranking. Picking a file moves the camera to its building. */
-export function SiteReport({ id, hotspots, selectedPath, onPick, onClose }: SiteReportProps) {
+export function HotspotPanel({ id, hotspots, selectedPath, onPick, onClose }: HotspotPanelProps) {
   return (
-    <Panel id={id} title="Site report" closeLabel="Close site report" onClose={onClose}>
+    <Panel id={id} title="Hotspots" closeLabel="Close hotspots" onClose={onClose}>
       {hotspots.length === 0 ? (
-        <p className="text-survey">No hotspots. None of these files changed in the commits read.</p>
+        <p>No hotspots. None of these files changed in the commits read.</p>
       ) : (
         <>
-          <p className="text-note text-survey">
-            Hotspots are long files that change often. Maintenance problems tend to collect there.
+          <p className="text-note text-moss">
+            Long files that change often. Maintenance problems tend to collect there.
           </p>
-          <ol className="-mx-2 mt-2">
+          <ol className="-mx-3 mt-3 space-y-0.5">
             {hotspots.map(({ path, hotspot, lines, changes }, i) => (
               <li key={path}>
                 <button
                   type="button"
                   aria-current={path === selectedPath || undefined}
                   onClick={() => onPick(path)}
-                  className="group flex w-full cursor-pointer gap-3 rounded px-2 py-1.5 text-left tabular-nums hover:bg-plan focus-visible:-outline-offset-2 aria-[current]:bg-plan"
+                  className="group flex w-full cursor-pointer items-center gap-3 rounded-sign px-3 pt-2 pb-1.5 text-left leading-snug tabular-nums hover:bg-mist focus-visible:-outline-offset-3 aria-[current]:bg-mist"
                 >
-                  <span className="w-5 shrink-0 text-survey group-aria-[current]:text-flag">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-mist pt-0.5 text-note font-bold group-hover:bg-paper group-aria-[current]:bg-pin group-aria-[current]:text-paper">
                     {i + 1}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-mono">{fileName(path)}</span>
-                    <span className="block truncate font-mono text-note text-survey">
+                    <span className="block truncate font-mono font-semibold">{fileName(path)}</span>
+                    <span className="block truncate font-mono text-note text-moss">
                       {folderOf(path) || 'top level'}
                     </span>
-                    <span className="flex gap-3 text-note text-survey">
+                    <span className="flex gap-3 text-note text-moss">
                       <span>{formatCount(lines, 'line')}</span>
                       <span>{formatCount(changes, 'change')}</span>
                     </span>
                   </span>
-                  <span>
+                  <span className="text-lead font-extrabold">
                     <span className="sr-only">Hotspot score </span>
                     {hotspot.toFixed(2)}
                   </span>
