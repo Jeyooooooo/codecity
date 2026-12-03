@@ -29,7 +29,7 @@ interface BuildingsProps {
   selected: number | null
   reducedMotion: boolean
   onHover: (index: number | null) => void
-  onSelect: (index: number) => void
+  onSelect?: (index: number) => void
 }
 
 /** All buildings in one InstancedMesh, so the whole city takes a single draw call. */
@@ -47,7 +47,7 @@ export function Buildings({
   const hoverOutline = useRef<Object3D>(null)
   const selectOutline = useRef<Object3D>(null)
   const { gl, invalidate } = useThree()
-  useCursor(hovered !== null)
+  useCursor(hovered !== null && onSelect !== undefined)
 
   const instanceColors = useMemo(() => new Float32Array(buildings.length * 3), [buildings])
   const animation = useRef({
@@ -137,7 +137,7 @@ export function Buildings({
     if (event.buttons === 0 && event.pointerType !== 'touch') onHover(event.instanceId!)
   }
   const handleClick = (event: ThreeEvent<MouseEvent>) => {
-    if (event.delta <= 4) onSelect(event.instanceId!)
+    if (event.delta <= 4) onSelect?.(event.instanceId!)
   }
 
   return (

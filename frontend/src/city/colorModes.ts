@@ -155,16 +155,22 @@ function ageLayer(files: FileNode[], historyTruncated: boolean): Layer {
   }
 }
 
-function languageLayer(summary: Summary): Layer {
+/** The named languages with their colors, then "Other" if there are more. */
+export function languageSwatches(summary: Summary): { label: string; color: string }[] {
   const named = summary.languages
     .map((stat) => stat.language)
     .filter((language) => language !== OTHER_LABEL)
     .slice(0, ZONING_COLORS.length)
-  const colorByLanguage = new Map(named.map((language, i) => [language, ZONING_COLORS[i]]))
   const swatches = named.map((label, i) => ({ label, color: ZONING_COLORS[i] }))
   if (summary.languages.length > named.length) {
     swatches.push({ label: OTHER_LABEL, color: OTHER_COLOR })
   }
+  return swatches
+}
+
+function languageLayer(summary: Summary): Layer {
+  const swatches = languageSwatches(summary)
+  const colorByLanguage = new Map(swatches.map(({ label, color }) => [label, color]))
   return {
     colorOf: (file) => colorByLanguage.get(file.language) ?? OTHER_COLOR,
     legend: { description: 'The main language of each file.', swatches },

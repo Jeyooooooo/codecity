@@ -64,4 +64,5 @@ export interface ShowcaseEntry {
   commit: string
   files: number
   lines: number
+  thumbnail?: string // image file in the same folder
 }

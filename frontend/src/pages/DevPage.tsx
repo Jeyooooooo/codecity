@@ -9,14 +9,19 @@ import { LayerRail } from '../components/LayerRail'
 import type { Analysis, ShowcaseEntry } from '../types/analysis'
 
 /**
- * Temporary page for testing cities, until the real pages arrive in Phase 3.
- * /dev lists the showcase files, /dev?file=small.json opens one, and &stats shows performance.
+ * For development builds only. /dev lists the showcase files and /dev?file=small.json opens one.
+ * Add &stats to measure performance, or &bare to hide the panels for taking thumbnails.
  */
-export function DevPage() {
+export default function DevPage() {
   const [params] = useSearchParams()
   const file = params.get('file')
   return file ? (
-    <ShowcaseCity key={file} file={file} showStats={params.has('stats')} />
+    <ShowcaseCity
+      key={file}
+      file={file}
+      showStats={params.has('stats')}
+      bare={params.has('bare')}
+    />
   ) : (
     <ShowcaseList />
   )
@@ -46,7 +51,12 @@ function ShowcaseList() {
   )
 }
 
-function ShowcaseCity({ file, showStats }: { file: string; showStats: boolean }) {
+interface ViewOptions {
+  showStats: boolean
+  bare: boolean
+}
+
+function ShowcaseCity({ file, ...options }: ViewOptions & { file: string }) {
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -63,10 +73,10 @@ function ShowcaseCity({ file, showStats }: { file: string; showStats: boolean })
       </main>
     )
   }
-  return analysis && <City analysis={analysis} showStats={showStats} />
+  return analysis && <City analysis={analysis} {...options} />
 }
 
-function City({ analysis, showStats }: { analysis: Analysis; showStats: boolean }) {
+function City({ analysis, showStats, bare }: ViewOptions & { analysis: Analysis }) {
   const [layerId, setLayerId] = useState<LayerId>('plain')
   const [selected, setSelected] = useState<number | null>(null)
   const stats = useRef<HTMLParagraphElement>(null)
@@ -94,9 +104,11 @@ function City({ analysis, showStats }: { analysis: Analysis; showStats: boolean 
       >
         {showStats && <StatsProbe output={stats} />}
       </CityScene>
-      <div className="absolute top-4 left-4 z-20 max-md:top-2 max-md:right-2 max-md:left-2">
-        <LayerRail active={layerId} legend={layer.legend} onChange={setLayerId} />
-      </div>
+      {!bare && (
+        <div className="absolute top-4 left-4 z-20 max-lg:top-2 max-lg:right-2 max-lg:left-2">
+          <LayerRail active={layerId} legend={layer.legend} onChange={setLayerId} />
+        </div>
+      )}
       {showStats && (
         <p
           ref={stats}

@@ -1,7 +1,32 @@
 @import 'tailwindcss';
 @config '../tailwind.config.ts';
 
+@theme {
+  --animate-slide-in: slide-in 200ms ease-out;
+
+  @keyframes slide-in {
+    from {
+      transform: translateX(1.5rem);
+      opacity: 0;
+    }
+  }
+}
+
+/* The blueprint grid, for pages without the 3D ground */
+@utility blueprint {
+  --line: color-mix(in srgb, theme(colors.survey) 14%, transparent);
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 2rem 2rem;
+}
+
 @layer base {
+  * {
+    scrollbar-color: theme(colors.survey) transparent;
+    scrollbar-width: thin;
+  }
+
   html,
   body,
   #root {

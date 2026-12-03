@@ -4,13 +4,15 @@
     "file": "small.json",
     "commit": "672971d",
     "files": 49,
-    "lines": 2530
+    "lines": 2530,
+    "thumbnail": "small.webp"
   },
   {
     "repo": "scikit-learn/scikit-learn",
     "file": "medium.json",
     "commit": "e213c56",
     "files": 1714,
-    "lines": 483567
+    "lines": 483567,
+    "thumbnail": "medium.webp"
   }
 ]

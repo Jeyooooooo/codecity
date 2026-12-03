@@ -11,17 +11,17 @@ export function LayerRail({ active, legend, onChange }: LayerRailProps) {
   return (
     <section
       aria-label="Map layers"
-      className="rounded border border-survey bg-plan-deep text-model max-md:w-full md:w-60"
+      className="rounded border border-survey bg-plan-deep text-model max-lg:w-full lg:w-60 lg:overflow-y-auto"
     >
-      <h2 className="px-4 pt-3 text-lead font-semibold font-stretch-expanded max-md:hidden">
+      <h2 className="px-4 pt-3 text-lead font-semibold font-stretch-expanded max-lg:hidden">
         Layers
       </h2>
-      <fieldset className="flex overflow-x-auto p-2 md:flex-col">
+      <fieldset className="flex min-w-0 overflow-x-auto p-2 lg:flex-col">
         <legend className="sr-only">Color buildings by</legend>
         {LAYERS.map(({ id, label }) => (
           <label
             key={id}
-            className="group flex shrink-0 cursor-pointer items-center gap-2.5 rounded px-2 py-1.5 text-survey hover:text-model has-checked:text-model has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-flag"
+            className="group relative flex shrink-0 cursor-pointer items-center gap-2.5 rounded px-2 py-1.5 text-survey hover:text-model has-checked:text-model has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-flag"
           >
             <input
               type="radio"
@@ -48,7 +48,7 @@ function LegendPanel({ legend }: { legend: Legend }) {
   return (
     <div
       aria-live="polite"
-      className="border-t border-survey/40 px-4 py-3 text-note max-md:px-3 max-md:py-2"
+      className="border-t border-survey/40 px-4 py-3 text-note max-lg:px-3 max-lg:py-2"
     >
       <p className="text-survey">{legend.description}</p>
       {legend.ramp && (
@@ -72,7 +72,7 @@ function LegendPanel({ legend }: { legend: Legend }) {
         </div>
       )}
       {legend.swatches && (
-        <ul className="mt-2.5 flex gap-x-4 gap-y-1 max-md:flex-wrap md:flex-col">
+        <ul className="mt-2.5 flex gap-x-4 gap-y-1 max-lg:flex-wrap lg:flex-col">
           {legend.swatches.map(({ label, color }) => (
             <li key={label} className="flex items-center gap-2.5">
               <span

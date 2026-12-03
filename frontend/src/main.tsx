@@ -1,19 +1,32 @@
-import { StrictMode } from 'react'
+import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
-import { APP_NAME } from './config'
+import { BrowserRouter, Route, Routes } from 'react-router'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { ScrollToTop } from './components/ScrollToTop'
 import './index.css'
-import { DevPage } from './pages/DevPage'
+import Home from './pages/Home'
+import { NotFound } from './pages/NotFound'
+
+const CityPage = lazy(() => import('./pages/CityPage'))
+const About = lazy(() => import('./pages/About'))
+// Left out of production builds, because the import is never reached there.
+const DevPage = import.meta.env.DEV ? lazy(() => import('./pages/DevPage')) : null
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <title>{APP_NAME}</title>
-    <BrowserRouter>
-      <Routes>
-        <Route path="/dev" element={<DevPage />} />
-        {/* Until Phase 3 adds the home page */}
-        <Route path="*" element={<Navigate to="/dev" replace />} />
-      </Routes>
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <ScrollToTop />
+        <Suspense>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/city/:owner/:name" element={<CityPage />} />
+            <Route path="/about" element={<About />} />
+            {DevPage && <Route path="/dev" element={<DevPage />} />}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Suspense>
+      </BrowserRouter>
+    </ErrorBoundary>
   </StrictMode>,
 )

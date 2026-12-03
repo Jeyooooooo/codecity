@@ -1,5 +1,6 @@
 import { Html } from '@react-three/drei'
 import { Vector3, type Camera, type Object3D } from 'three'
+import { formatCount } from '../format'
 import type { Building } from './layout'
 
 const EDGE_SPACE = { side: 165, top: 80 } // keeps the label inside the window, in pixels
@@ -17,9 +18,6 @@ function positionInsideWindow(
     Math.max(EDGE_SPACE.top, y),
   ]
 }
-
-const count = (value: number, noun: string) =>
-  `${value.toLocaleString('en')} ${noun}${value === 1 ? '' : 's'}`
 
 interface HoverLabelProps {
   building: Building
@@ -43,8 +41,8 @@ export function HoverLabel({ building, hasPin, showLanguage }: HoverLabelProps) 
       >
         <p className="truncate font-mono">{file.name}</p>
         <p className="flex gap-3 text-survey tabular-nums">
-          <span>{count(file.lines, 'line')}</span>
-          <span>{count(file.changes, 'change')}</span>
+          <span>{formatCount(file.lines, 'line')}</span>
+          <span>{formatCount(file.changes, 'change')}</span>
           {showLanguage && <span>{file.language}</span>}
         </p>
       </div>

@@ -52,6 +52,7 @@ export interface HeightScale {
   linesPerStorey: number
   storeyHeight: number
   heightOf: (lines: number) => number
+  maxStoreys: number // of the tallest building
   linesAt: (storeys: number) => number
 }
 
@@ -195,9 +196,9 @@ function fillingSquarify(cell: Cell, x0: number, y0: number, x1: number, y1: num
 
 /** Pick the smallest round "lines per storey" that keeps the tallest building in proportion. */
 function createHeightScale(maxLines: number, citySide: number): HeightScale {
-  const maxStoreys = Math.min(8, Math.max(2.5, citySide * 0.2)) / STOREY_HEIGHT
+  const storeyLimit = Math.min(8, Math.max(2.5, citySide * 0.2)) / STOREY_HEIGHT
   let linesPerStorey = 10
-  for (let step = 0; maxLines / linesPerStorey > maxStoreys ** 2; step++) {
+  for (let step = 0; maxLines / linesPerStorey > storeyLimit ** 2; step++) {
     linesPerStorey *= step % 3 === 1 ? 2.5 : 2 // 10, 20, 50, 100, 200, 500, ...
   }
   const scale = scaleSqrt().domain([0, linesPerStorey]).range([0, STOREY_HEIGHT])
@@ -205,6 +206,7 @@ function createHeightScale(maxLines: number, citySide: number): HeightScale {
     linesPerStorey,
     storeyHeight: STOREY_HEIGHT,
     heightOf: (lines) => Math.max(MIN_BUILDING_HEIGHT, scale(lines)),
+    maxStoreys: Math.sqrt(maxLines / linesPerStorey),
     linesAt: (storeys) => linesPerStorey * storeys ** 2,
   }
 }

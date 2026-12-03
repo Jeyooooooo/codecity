@@ -1,37 +1,56 @@
 import { ContactShadows, Grid } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Color, type DirectionalLight, type PerspectiveCamera } from 'three'
+import { Color, type DirectionalLight } from 'three'
 import { colors } from '../theme'
+import { useReducedMotion } from '../useMediaQuery'
 import { Buildings } from './Buildings'
-import { CameraControls, FIELD_OF_VIEW, fitDistance } from './CameraControls'
+import {
+  CameraControls,
+  FIELD_OF_VIEW,
+  NO_INSETS,
+  useStartDistance,
+  type Insets,
+} from './CameraControls'
 import type { Layer } from './colorModes'
 import { DistrictLabels } from './DistrictLabels'
 import { Districts } from './Districts'
 import { HoverLabel } from './HoverLabel'
-import type { CityLayout } from './layout'
+import type { Building, CityLayout } from './layout'
 import { SurveyPin } from './SurveyPin'
-import { useReducedMotion } from './useReducedMotion'
 
 interface CitySceneProps {
   layout: CityLayout
   layer: Layer
   /** Written on the front edge of the city's base. */
   name: string
-  showLanguage: boolean
-  selected: number | null // index into layout.buildings
-  onSelect: (index: number | null) => void
+  showLanguage?: boolean
+  selected?: number | null // index into layout.buildings
+  /** Without this, buildings can't be selected. */
+  onSelect?: (index: number | null) => void
+  insets?: Insets
+  glideTo?: { building: Building } | null
+  rotating?: boolean
+  pageScrolls?: boolean
   children?: ReactNode
 }
+
+let has3D: boolean | undefined
+const supports3D = () =>
+  (has3D ??= document.createElement('canvas').getContext('webgl2') !== null)
 
 /** The whole 3D view. Give it a new `key` for each city, so the camera and animation start over. */
 export function CityScene({
   layout,
   layer,
   name,
-  showLanguage,
-  selected,
+  showLanguage = false,
+  selected = null,
   onSelect,
+  insets = NO_INSETS,
+  glideTo = null,
+  rotating = false,
+  pageScrolls = false,
   children,
 }: CitySceneProps) {
   const [hovered, setHovered] = useState<number | null>(null)
@@ -42,11 +61,19 @@ export function CityScene({
   )
 
   useEffect(() => {
+    if (!onSelect) return
     const deselect = (event: KeyboardEvent) => event.key === 'Escape' && onSelect(null)
     window.addEventListener('keydown', deselect)
     return () => window.removeEventListener('keydown', deselect)
   }, [onSelect])
 
+  if (!supports3D()) {
+    return (
+      <p className="flex h-full items-center justify-center p-8">
+        This browser can't show 3D graphics. Turn on hardware acceleration or try another browser.
+      </p>
+    )
+  }
   return (
     <Canvas
       flat // no tone mapping, so the design tokens keep their exact colors
@@ -54,9 +81,11 @@ export function CityScene({
       frameloop="demand" // draw only when something changes
       dpr={[1, 2]}
       camera={{ fov: FIELD_OF_VIEW }}
-      onPointerMissed={() => onSelect(null)}
+      // The controls block touch scrolling on the canvas. Allow it again on pages that scroll.
+      className={pageScrolls ? '[&_canvas]:touch-pan-y!' : undefined}
+      onPointerMissed={() => onSelect?.(null)}
     >
-      <Site layout={layout} />
+      <Site layout={layout} insets={insets} />
       <Sun layout={layout} />
       <Districts districts={layout.districts} />
       <DistrictLabels districts={layout.districts} rootName={name} />
@@ -80,7 +109,14 @@ export function CityScene({
           showLanguage={showLanguage}
         />
       )}
-      <CameraControls layout={layout} reducedMotion={reducedMotion} />
+      <CameraControls
+        layout={layout}
+        reducedMotion={reducedMotion}
+        insets={insets}
+        glideTo={glideTo}
+        rotating={rotating && !reducedMotion}
+        pageScrolls={pageScrolls}
+      />
       {children}
     </Canvas>
   )
@@ -94,9 +130,8 @@ const FINE_LINE = gridLine(0.3)
 const MAIN_LINE = gridLine(0.5)
 
 /** The blueprint: an endless ground in the page color, its grid, and the fog that hides its end. */
-function Site({ layout }: { layout: CityLayout }) {
-  const camera = useThree((state) => state.camera) as PerspectiveCamera
-  const distance = useRef(fitDistance(layout, camera)).current
+function Site({ layout, insets }: { layout: CityLayout; insets: Insets }) {
+  const distance = useStartDistance(layout, insets)
   return (
     <>
       <color attach="background" args={[colors.plan]} />
