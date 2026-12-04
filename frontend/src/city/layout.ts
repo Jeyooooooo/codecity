@@ -3,16 +3,12 @@ import { scaleSqrt } from 'd3-scale'
 import type { DirNode, FileNode, TreeNode } from '../types/analysis'
 import { drawCoast, type Coast } from './coast'
 import { kindOf, KINDS, type Kind } from './kinds'
-import { CORRIDOR, planRailway, type Place, type Railway } from './railway'
 import { createRandom, hashText } from './random'
 
 // Distances are in world units.
 const PLOT_RADIUS = 0.74 // the land around every building
 const GARDEN = 0.14 // extra space between plots
 const NEIGHBORHOOD_GAP = 0.45 // space between folders, and inside their edge
-// Trains go inside folders that are large enough, compared to the track and to the whole repository.
-const MIN_TRAIN_SPACE = 6
-const MIN_TRAIN_SHARE = 0.06
 export const TERRACE_HEIGHT = 0.16 // each nested folder stands this much higher
 export const FLOOR_HEIGHT = 0.3
 
@@ -73,16 +69,6 @@ export interface CityLayout {
   buildings: Building[]
   districts: District[] // parents come before the folders inside them
   heightScale: HeightScale
-  railway: Railway
-}
-
-/** What gets its own piece of land: a file, a folder, or the loose files next to the subfolders. */
-interface Plot {
-  node: TreeNode | null // null for loose files
-  depth: number
-  order: number // in the file list
-  children?: Plot[]
-  hasTrains?: boolean // between its children
 }
 
 /**
@@ -90,19 +76,14 @@ interface Plot {
  * the number of files instead of squeezing them.
  */
 export function buildCityLayout(tree: DirNode): CityLayout {
-  const fileCount = Math.max(1, countFiles(tree))
-  // Larger islands are seen from farther away, so they get larger trains.
-  const trackWidth = 0.32 + Math.sqrt(fileCount) * 0.018
-  const filesForTrains = Math.max(fileCount * MIN_TRAIN_SHARE, (trackWidth * MIN_TRAIN_SPACE) ** 2)
-  const root = hierarchy<Plot>(divideLand(tree, 0, 0, filesForTrains))
+  const root = hierarchy<TreeNode>(tree, (node) => (node.type === 'dir' ? node.children : null))
     .count() // number of files
     // The first ones are placed in the middle: the largest folders, and then the tallest files.
     .sort((a, b) => b.value! - a.value! || lines(b.data) - lines(a.data))
-  const circles = pack<Plot>()
+  const circles = pack<TreeNode>()
     .radius(() => PLOT_RADIUS)
-    .padding(({ data, children }) => {
-      if (data.hasTrains) return trackWidth * CORRIDOR
-      return children?.some((child) => child.children) ? NEIGHBORHOOD_GAP : GARDEN
+    .padding((node) => {
+      return node.children?.some((child) => child.children) ? NEIGHBORHOOD_GAP : GARDEN
     })(root)
 
   const maxLines = Math.max(0, ...circles.leaves().map((leaf) => lines(leaf.data)))
@@ -112,53 +93,39 @@ export function buildCityLayout(tree: DirNode): CityLayout {
   const buildings: Building[] = []
   const districts: District[] = []
   const districtIndex = new Map<unknown, number>()
-  const place = (circle: HierarchyCircularNode<Plot>) => ({
+  const place = (circle: HierarchyCircularNode<TreeNode>) => ({
     x: circle.x - center.x,
     z: circle.y - center.y,
-    radius: circle.r,
   })
   circles.eachBefore((circle) => {
-    const { data, parent } = circle
-    const { node, depth } = data
-    if (!node) return
-    if (node.type === 'dir') {
-      const plots = circle.children?.flatMap((child) => (child.data.node ? [child] : child.children!))
+    const { data, depth, parent } = circle
+    if (data.type === 'dir') {
       districtIndex.set(circle, districts.length)
       districts.push({
         ...place(circle),
-        path: node.path,
-        name: node.name,
-        y: groundOf(data),
+        path: data.path,
+        name: data.name,
+        y: (depth + 1) * TERRACE_HEIGHT,
+        radius: circle.r,
         depth,
-        plots: (plots ?? []).map((child) => ({
+        plots: (circle.children ?? []).map((child) => ({
           ...place(child),
-          isFolder: child.data.node!.type === 'dir',
+          radius: child.r,
+          isFolder: child.data.type === 'dir',
         })),
       })
     } else {
-      const { x, z } = place(circle)
       buildings.push({
-        x,
-        z,
-        ...designBuilding(node, Math.atan2(circle.x - parent!.x, circle.y - parent!.y)),
+        ...place(circle),
+        ...designBuilding(data, Math.atan2(circle.x - parent!.x, circle.y - parent!.y)),
         y: depth * TERRACE_HEIGHT,
-        height: heightScale.heightOf(node.lines),
-        district: districtIndex.get(parent!.data.node ? parent : parent!.parent)!,
+        height: heightScale.heightOf(data.lines),
+        district: districtIndex.get(parent)!,
       })
     }
   })
 
-  const toPlace = (circle: HierarchyCircularNode<Plot>): Place => {
-    const { node, order, hasTrains } = circle.data
-    return {
-      ...place(circle),
-      folder: node && { path: node.path, order, y: groundOf(circle.data) },
-      places: hasTrains ? (circle.children ?? []).map(toPlace) : [],
-    }
-  }
-  const island = toPlace(circles)
-  const beach = 0.7 + Math.sqrt(fileCount) * 0.02
-  const coast = drawCoast(island.places, beach + trackWidth * (CORRIDOR / 2 + 0.5))
+  const coast = drawCoast(districts[0].plots, 0.7 + Math.sqrt(root.value!) * 0.02)
   return {
     radius: Math.max(...coast),
     coast,
@@ -166,39 +133,11 @@ export function buildCityLayout(tree: DirNode): CityLayout {
     buildings,
     districts,
     heightScale,
-    railway: planRailway(island, trackWidth),
-  }
-}
-
-const countFiles = (node: TreeNode): number =>
-  node.type === 'file' ? 1 : node.children.reduce((sum, child) => sum + countFiles(child), 0)
-
-/** The height of the ground inside a folder. */
-const groundOf = ({ depth }: Plot) => (depth + 1) * TERRACE_HEIGHT
-
-/** Folders with enough files have trains between the subfolders. The files next to these stand together. */
-function divideLand(folder: DirNode, depth: number, order: number, filesForTrains: number): Plot {
-  const plots = folder.children.map((node, i): Plot => {
-    return node.type === 'dir'
-      ? divideLand(node, depth + 1, i, filesForTrains)
-      : { node, depth: depth + 1, order: i }
-  })
-  const subfolders = plots.filter((plot) => plot.node!.type === 'dir')
-  const hasTrains = depth === 0 || (subfolders.length > 0 && countFiles(folder) >= filesForTrains)
-  if (!hasTrains) return { node: folder, depth, order, children: plots }
-  const files = plots.filter((plot) => plot.node!.type === 'file')
-  const looseFiles = { node: null, depth, order: plots.length, children: files }
-  return {
-    node: folder,
-    depth,
-    order,
-    hasTrains,
-    children: files.length > 0 ? [...subfolders, looseFiles] : subfolders,
   }
 }
 
 /** The middle of the land that's used, which isn't always the middle of the circle around it. */
-function balancePoint(circles: HierarchyCircularNode<Plot>[]) {
+function balancePoint(circles: HierarchyCircularNode<TreeNode>[]) {
   const area = circles.reduce((sum, { r }) => sum + r * r, 0)
   return {
     x: circles.reduce((sum, { x, r }) => sum + x * r * r, 0) / area,
@@ -206,7 +145,7 @@ function balancePoint(circles: HierarchyCircularNode<Plot>[]) {
   }
 }
 
-const lines = ({ node }: Plot) => (node?.type === 'file' ? node.lines : 0)
+const lines = (node: TreeNode) => (node.type === 'file' ? node.lines : 0)
 
 /** Buildings face the middle of their neighborhood, with small differences between them. */
 function designBuilding(file: FileNode, towardEdge: number) {

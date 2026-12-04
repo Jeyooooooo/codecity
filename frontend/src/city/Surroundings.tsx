@@ -1,25 +1,27 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import type { IUniform } from 'three'
+import { Airplanes } from './Airplanes'
+import { Birds } from './Birds'
+import { clock } from './clock'
 import type { CityLayout } from './layout'
-import { Sky } from './Sky'
-import { Trains } from './Trains'
 import { Water } from './Water'
 
 interface SurroundingsProps {
   layout: CityLayout
   moving: boolean
-  hasTrainSigns: boolean
+  /** Whether the time of day passes too */
+  dayPasses: boolean
 }
 
 /** Everything that keeps moving around the buildings. */
-export function Surroundings({ layout, moving, hasTrainSigns }: SurroundingsProps) {
-  const time = useMovingTime(moving)
+export function Surroundings({ layout, moving, dayPasses }: SurroundingsProps) {
+  const time = useMovingTime(moving, dayPasses)
   return (
     <>
       <Water layout={layout} time={time} />
-      <Trains layout={layout} time={time} hasSigns={hasTrainSigns} />
-      <Sky layout={layout} time={time} />
+      <Airplanes layout={layout} time={time} />
+      <Birds layout={layout} time={time} />
     </>
   )
 }
@@ -34,7 +36,7 @@ const MAX_STEP_S = 0.1 // after a pause, continue where it stopped
  * changes, so this asks for frames. It gives up on computers that can't keep up, so that the city
  * stays usable.
  */
-function useMovingTime(moving: boolean): IUniform<number> {
+function useMovingTime(moving: boolean, dayPasses: boolean): IUniform<number> {
   const invalidate = useThree((state) => state.invalidate)
   const time = useRef<IUniform<number>>({ value: 0 }).current
 
@@ -59,7 +61,10 @@ function useMovingTime(moving: boolean): IUniform<number> {
   }, [moving, invalidate])
 
   useFrame((_, frameTime) => {
-    if (moving) time.value += Math.min(frameTime, MAX_STEP_S)
+    if (!moving) return
+    const seconds = Math.min(frameTime, MAX_STEP_S)
+    time.value += seconds
+    if (dayPasses) clock.advance(seconds)
   })
   return time
 }

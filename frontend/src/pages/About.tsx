@@ -89,10 +89,9 @@ export default function About() {
               airplanes, birds, and the shape of the coast are only there to make it look like a place.
             </p>
             <p>
-              Trains follow the structure of the files. They visit the folders in the order of the file
-              list: around a folder, or inside to its subfolders, and then on to the next one. The yellow
-              sign above a train names the folder it&apos;s visiting. Folders with many subfolders have
-              their own train, and very small folders may be left out.
+              A day in the city takes three minutes, from dawn to night. You can pause it
+              or choose the time yourself. The light has no meaning. Only the first layer, Purpose, shows
+              it: the other layers stay in neutral daylight, so that their colors always match the key.
             </p>
           </Section>
 

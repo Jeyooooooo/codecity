@@ -1,7 +1,6 @@
-import { Canvas, useThree } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Color, type DirectionalLight } from 'three'
-import { colors } from '../theme'
+import { Canvas } from '@react-three/fiber'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Color } from 'three'
 import { useReducedMotion } from '../useMediaQuery'
 import { Borders } from './Borders'
 import { Buildings } from './Buildings'
@@ -9,16 +8,15 @@ import {
   CameraControls,
   FIELD_OF_VIEW,
   NO_INSETS,
-  useStartDistance,
   type Insets,
 } from './CameraControls'
 import type { Layer } from './colorModes'
+import { SunAndSky } from './SunAndSky'
 import { DistrictLabels } from './DistrictLabels'
 import { HoverLabel } from './HoverLabel'
 import { Land } from './Land'
 import type { Building, CityLayout } from './layout'
 import { MapPin } from './MapPin'
-import { SUN_DIRECTION } from './sun'
 import { Surroundings } from './Surroundings'
 
 interface CitySceneProps {
@@ -31,7 +29,7 @@ interface CitySceneProps {
   insets?: Insets
   glideTo?: { building: Building } | null
   rotating?: boolean
-  /** Stops the sea and the traffic, for example while the scene is out of sight. */
+  /** Stops everything that moves by itself, for example while the scene is out of sight. */
   paused?: boolean
   pageScrolls?: boolean
   children?: ReactNode
@@ -90,13 +88,13 @@ export function CityScene({
       className={pageScrolls ? '[&_canvas]:touch-pan-y!' : undefined}
       onPointerMissed={() => onSelect?.(null)}
     >
-      <Sea layout={layout} insets={insets} />
+      {/* In the layers that measure something, the light stays neutral, so colors match the legend. */}
+      <SunAndSky layout={layout} insets={insets} neutral={layer.colorOf !== null} />
       <Surroundings
         layout={layout}
         moving={!paused && !reducedMotion}
-        hasTrainSigns={onSelect !== undefined}
+        dayPasses={layer.colorOf === null}
       />
-      <Sun layout={layout} />
       <Land
         layout={layout}
         quiet={layer.colorOf !== null}
@@ -134,63 +132,5 @@ export function CityScene({
       />
       {children}
     </Canvas>
-  )
-}
-
-/** Open water that fades into the page color, so the island has no horizon behind it. */
-function Sea({ layout, insets }: { layout: CityLayout; insets: Insets }) {
-  const distance = useStartDistance(layout, insets)
-  return (
-    <>
-      <color attach="background" args={[colors.sea]} />
-      <fog attach="fog" args={[colors.sea, distance * 2.4, distance * 6]} />
-    </>
-  )
-}
-
-const SUN_COLOR = '#FFF6EA' // warm-neutral
-// The sky's color and strength are chosen so that sun plus sky adds up to neutral white on a flat
-// roof. Roofs then show their exact color, which is what makes them match the legend.
-const SKY_COLOR = '#EBF4FF'
-const SUN_STRENGTH = 0.66
-const SKY_STRENGTH = 0.552
-
-/** One high sun with soft ambient light. */
-function Sun({ layout }: { layout: CityLayout }) {
-  const light = useRef<DirectionalLight>(null!)
-  const { gl } = useThree()
-  const reach = layout.radius * 1.15 + 4
-
-  useLayoutEffect(() => {
-    // Shadows are redrawn only when buildings move. Buildings sets needsUpdate.
-    gl.shadowMap.autoUpdate = false
-    gl.shadowMap.needsUpdate = true
-    light.current.shadow.camera.updateProjectionMatrix()
-  }, [gl, reach])
-
-  return (
-    <>
-      <ambientLight color={SKY_COLOR} intensity={Math.PI * SKY_STRENGTH} />
-      <directionalLight
-        ref={light}
-        color={SUN_COLOR}
-        intensity={Math.PI * SUN_STRENGTH}
-        position={SUN_DIRECTION.map((axis) => axis * reach * 2) as [number, number, number]}
-        castShadow
-        shadow-mapSize={layout.buildings.length > 500 ? [4096, 4096] : [2048, 2048]}
-        shadow-normalBias={0.02}
-        shadow-bias={-0.0004}
-        shadow-camera-left={-reach}
-        shadow-camera-right={reach}
-        shadow-camera-top={reach}
-        shadow-camera-bottom={-reach}
-        shadow-camera-near={0.1}
-        shadow-camera-far={reach * 5}
-      />
-      <mesh rotation-x={-Math.PI / 2} position-y={0.008} receiveShadow>
-        <circleGeometry args={[layout.radius * 1.06 + 2.5, 64]} />
-        <shadowMaterial color={colors.ink} opacity={0.28} depthWrite={false} />
-      </mesh>
-    </>
   )
 }

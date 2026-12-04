@@ -9,6 +9,8 @@ import {
   Vector3,
   type IUniform,
 } from 'three'
+import { lights } from '../theme'
+import { daylight } from './daylight'
 import { KINDS, type Kind } from './kinds'
 import { FLOOR_HEIGHT, ROOF_HEIGHTS, type Building } from './layout'
 
@@ -168,15 +170,22 @@ const PATTERNS: Record<Kind, string> = {
 }
 const WINDOW_WIDTH: Record<Kind, string> = { code: '0.17', tests: '0.26', docs: '0.29', data: '9.0' }
 
+const GLOW: Record<Kind, string> = { code: '0.9', tests: '0.85', docs: '0.95', data: '0.3' }
+
 /**
  * Each instance has a `paint`: its wall color, and whether it's shown in its own materials (1) or
- * in a single data color (0). Windows are drawn by the shader, with one row per floor.
+ * in a single data color (0). Windows are drawn by the shader, with one row per floor. In the evening,
+ * the lights go on in one window after another.
  */
 export function createBuildingMaterial(kind: Kind): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ roughness: 0.95, metalness: 0 })
   const glass: IUniform<Color> = { value: new Color(KINDS[kind].glass) }
+  const lamp: IUniform<Color> = { value: new Color(lights.window) }
   material.onBeforeCompile = (shader) => {
     shader.uniforms.glass = glass
+    shader.uniforms.lamp = lamp
+    shader.uniforms.night = daylight.night
+    shader.uniforms.litWindows = daylight.litWindows
     shader.vertexShader = (
       vertexStart +
       /* glsl */ `
@@ -189,6 +198,7 @@ export function createBuildingMaterial(kind: Kind): MeshStandardMaterial {
       varying float vPart;
       varying vec3 vWall; // along the wall, height, width of the wall
       varying float vWallTop;
+      varying float vHouse; // a number for this side of this building
       ` +
       shader.vertexShader
     )
@@ -214,20 +224,26 @@ export function createBuildingMaterial(kind: Kind): MeshStandardMaterial {
         vPaint = paint;
         vRoof = roofPaint.rgb;
         vStyle = roofPaint.a;
+        vHouse = fract(roofPaint.a * 7.31 + (facesX ? 0.37 : 0.0)) * 40.0;
         `,
       )
     shader.fragmentShader = (
       /* glsl */ `
       uniform vec3 glass;
+      uniform vec3 lamp;
+      uniform float night;
+      uniform float litWindows;
       varying vec4 vPaint;
       varying vec3 vRoof;
       varying float vStyle;
       varying float vPart;
       varying vec3 vWall;
       varying float vWallTop;
+      varying float vHouse;
 
-      // How much of this pixel is window, from 0 to 1. Far away, it becomes an even average.
-      float windowShare() {
+      // How much of this pixel is window, from 0 to 1, and how much is a window with a light on.
+      // Far away, both become an even average.
+      vec2 windowShare() {
         float columns = max(1.0, floor(vWall.z / ${WINDOW_WIDTH[kind]}));
         vec2 cell = vec2((vWall.x / vWall.z + 0.5) * columns, vWall.y / ${FLOOR_HEIGHT.toFixed(2)});
         vec2 blur = fwidth(cell) + 0.0001;
@@ -236,7 +252,10 @@ export function createBuildingMaterial(kind: Kind): MeshStandardMaterial {
         vec2 share = smoothstep(-blur, blur, inside);
         float sharp = share.x * share.y;
         float average = min(1.0, size.x * 2.0) * size.y * 2.0;
-        float windows = mix(sharp, average, smoothstep(0.3, 0.8, max(blur.x, blur.y)));
+        float distant = smoothstep(0.3, 0.8, max(blur.x, blur.y));
+        float someone = fract(sin(dot(vec3(floor(cell), vHouse), vec3(12.99, 78.23, 37.72))) * 43758.5);
+        float isLit = step(someone, litWindows * 0.7);
+        vec2 windows = mix(sharp * vec2(1.0, isLit), average * vec2(1.0, litWindows * 0.7), distant);
         float fullFloor = step((floor(cell.y) + 1.0) * ${FLOOR_HEIGHT.toFixed(2)}, vWallTop + 0.02);
         return windows * fullFloor * step(0.0, vWall.y);
       }
@@ -248,10 +267,26 @@ export function createBuildingMaterial(kind: Kind): MeshStandardMaterial {
       vec3 wall = vPaint.rgb;
       vec3 window = mix(wall * 0.62, glass, vPaint.a);
       vec3 surface = wall;
-      if (vPart < 0.5) surface = mix(wall, window, windowShare());
+      float lit = 0.0;
+      if (vPart < 0.5) {
+        vec2 windows = windowShare();
+        surface = mix(wall, window, windows.x);
+        lit = windows.y;
+      }
       else if (vPart < 1.5) surface = mix(wall, vRoof, vPaint.a);
-      else surface = window;
+      else {
+        surface = window;
+        lit = litWindows * 0.8;
+      }
       diffuseColor.rgb = surface;
+      `,
+    ).replace(
+      '#include <opaque_fragment>',
+      // A building that stands out in a single color, such as the selected one, shines in that color.
+      /* glsl */ `
+      outgoingLight = mix(outgoingLight, lamp, lit * vPaint.a * ${GLOW[kind]});
+      outgoingLight += vPaint.rgb * (1.0 - vPaint.a) * night * 0.6;
+      #include <opaque_fragment>
       `,
     )
   }

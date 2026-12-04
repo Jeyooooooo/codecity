@@ -4,6 +4,7 @@ import { CityScene } from '../city/CityScene'
 import { createLayer } from '../city/colorModes'
 import { buildCityLayout } from '../city/layout'
 import type { Analysis } from '../types/analysis'
+import { TimeControl } from './TimeControl'
 
 const INTERACTIONS = ['pointerdown', 'wheel', 'keydown', 'touchstart'] as const
 
@@ -37,20 +38,27 @@ export default function LiveCity({ analysis, insets }: { analysis: Analysis; ins
   }, [])
 
   return (
-    <div
-      ref={frame}
-      role="img"
-      aria-label={`3D model of ${analysis.repo}, with one building per file`}
-      className="absolute inset-0"
-    >
-      <CityScene
-        layout={layout}
-        layer={layer}
-        insets={insets}
-        rotating={!touched && visible}
-        paused={!visible}
-        pageScrolls
-      />
-    </div>
+    <>
+      <div
+        ref={frame}
+        role="img"
+        aria-label={`3D model of ${analysis.repo}, with one building per file`}
+        className="absolute inset-0"
+      >
+        <CityScene
+          layout={layout}
+          layer={layer}
+          insets={insets}
+          rotating={!touched && visible}
+          paused={!visible}
+          pageScrolls
+        />
+      </div>
+      <div className="pointer-events-none absolute inset-x-0 bottom-28 z-20 max-lg:bottom-16">
+        <div className="page-width flex max-lg:justify-center">
+          <TimeControl />
+        </div>
+      </div>
+    </>
   )
 }

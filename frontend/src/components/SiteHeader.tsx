@@ -30,7 +30,7 @@ export function SiteHeader() {
   return (
     <header className="page-width flex items-center justify-between gap-6 py-7 max-lg:py-4">
       <HomeLink />
-      <nav aria-label="Main" className="flex gap-7 font-semibold max-lg:gap-5 max-sm:gap-4">
+      <nav aria-label="Main" className="flex gap-7 text-lead font-bold max-lg:gap-5 max-sm:text-body max-sm:gap-4">
         <PageLink to="/#showcase" className="nav-link">
           Showcase
         </PageLink>

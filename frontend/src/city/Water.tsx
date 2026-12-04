@@ -9,9 +9,11 @@ import {
   Object3D,
   type InstancedMesh,
   type IUniform,
+  type WebGLProgramParametersWithUniforms,
 } from 'three'
-import { boat, colors, depths } from '../theme'
+import { boat, colors, depths, lights } from '../theme'
 import { coastAngle, coastDistance } from './coast'
+import { daylight, shineAtNight } from './daylight'
 import { shoreline } from './Land'
 import type { CityLayout } from './layout'
 import { createRandom } from './random'
@@ -36,6 +38,10 @@ export function Water({ layout, time }: WaterProps) {
     },
     [sea, waves],
   )
+  useFrame(() => {
+    seaMaterial.color.copy(daylight.onSea)
+    wavesMaterial.color.copy(daylight.onSea)
+  })
   return (
     <>
       {/* Everything lies at the same height. It's painted in order, before the rest of the scene. */}
@@ -101,6 +107,16 @@ type Sway = [size: number, shift: number]
 
 const vertexColored = { vertexColors: true, side: DoubleSide, depthWrite: false }
 
+function reflectSky(shader: WebGLProgramParametersWithUniforms) {
+  shader.uniforms.reflection = daylight.reflection
+  shader.fragmentShader =
+    'uniform vec3 reflection;\n' +
+    shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      'outgoingLight += reflection;\n#include <opaque_fragment>',
+    )
+}
+
 /** The edges of the depths move in and out, a little differently at each side of the island. */
 function createSeaMaterial(time: IUniform<number>) {
   const material = new MeshBasicMaterial(vertexColored)
@@ -117,6 +133,7 @@ function createSeaMaterial(time: IUniform<number>) {
           transformed += normalize(position) * sway.x * swell;
         }`,
       )
+    reflectSky(shader)
   }
   return material
 }
@@ -141,6 +158,7 @@ function createWavesMaterial(time: IUniform<number>) {
         '#include <color_fragment>',
         '#include <color_fragment>\ndiffuseColor.a *= vFoam;',
       )
+    reflectSky(shader)
   }
   return material
 }
@@ -227,6 +245,8 @@ const BOAT: [color: string, ...corners: [number, number, number][]][] = (() => {
   ]
 })()
 
+const SAIL_COLORS: string[] = [boat.deck, boat.sail, boat.jib]
+
 const boatGeometry = (() => {
   const geometry = new BufferGeometry()
   const positions = BOAT.flatMap(([, ...corners]) => corners.flat())
@@ -236,8 +256,17 @@ const boatGeometry = (() => {
   })
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
   geometry.setAttribute('color', new Float32BufferAttribute(vertexColors, 3))
+  // A lamp on the mast lights up the sails.
+  const lamp = new Color(lights.window)
+  const glow = BOAT.flatMap(([color, ...corners]) =>
+    corners.flatMap(([, y]) => lamp.clone().multiplyScalar(SAIL_COLORS.includes(color) ? 0.75 - y * 0.4 : 0).toArray()),
+  )
+  geometry.setAttribute('glow', new Float32BufferAttribute(glow, 3))
   return geometry
 })()
+
+const boatMaterial = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
+boatMaterial.onBeforeCompile = shineAtNight
 
 interface Course {
   angle: number // where the boat is now, seen from the middle of the island
@@ -274,6 +303,7 @@ function Boats({ layout, time }: { layout: CityLayout; time: IUniform<number> })
 
   useLayoutEffect(() => placeBoats(0), [courses])
   useFrame(() => {
+    boatMaterial.color.copy(daylight.onGround)
     const seconds = time.value - lastTime.current
     lastTime.current = time.value
     if (seconds > 0) placeBoats(seconds)
@@ -282,13 +312,11 @@ function Boats({ layout, time }: { layout: CityLayout; time: IUniform<number> })
   return (
     <instancedMesh
       ref={mesh}
-      args={[boatGeometry, undefined, BOATS]}
+      args={[boatGeometry, boatMaterial, BOATS]}
       frustumCulled={false} // the boats don't stay where they were first measured
       raycast={() => undefined}
       dispose={null}
-    >
-      <meshBasicMaterial vertexColors side={DoubleSide} />
-    </instancedMesh>
+    />
   )
 }
 

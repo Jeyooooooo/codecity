@@ -58,13 +58,13 @@ export default function Home() {
             />
           </Suspense>
         )}
-        <div className="pointer-events-none relative z-20 *:pointer-events-auto">
+        <div className="on-sea pointer-events-none relative z-20 *:pointer-events-auto">
           <SiteHeader />
           <main className="mx-auto max-w-5xl px-5 pt-3 text-center max-lg:pt-2">
             <h1 className="text-hero leading-none font-black text-balance max-xl:text-display">
               {APP_TAGLINE}
             </h1>
-            <p className="mx-auto mt-4 mb-6 max-w-160 text-lead leading-snug font-semibold text-balance max-lg:mt-3 max-lg:mb-5">
+            <p className="mx-auto mt-4 mb-6 max-w-160 text-lead leading-snug font-bold text-balance max-lg:mt-3 max-lg:mb-5">
               Height shows lines of code. Color shows what you choose to measure.
             </p>
             <div className="mx-auto w-136 max-w-full text-left">
@@ -74,7 +74,7 @@ export default function Home() {
         </div>
         {analysis && (
           <div className="pointer-events-none absolute inset-x-0 bottom-28 z-20 max-lg:hidden">
-            <div className="page-width flex justify-end">
+            <div className="page-width flex h-11 items-center justify-end">
               <p className="pointer-events-auto rounded-full bg-paper px-4 pt-2 pb-1.5">
                 You&apos;re looking at {parseRepo(HOME_REPO)!.name}, a real project.{' '}
                 <PageLink to={cityPath(parseRepo(HOME_REPO)!)} className={textLink}>
@@ -85,7 +85,7 @@ export default function Home() {
           </div>
         )}
       </div>
-      <section id="showcase" aria-labelledby="showcase-title" className="relative z-20 bg-sand">
+      <section id="showcase" aria-labelledby="showcase-title" className="on-beach relative z-20">
         <Shore />
         <div className="page-width pt-8 pb-40 max-lg:pt-6 max-lg:pb-24">
           <h2
@@ -104,7 +104,7 @@ export default function Home() {
           )}
         </div>
       </section>
-      <section className="relative z-20 bg-meadow">
+      <section className="on-meadow relative z-20">
         <Dunes />
         <div className="page-width pt-4 pb-20 max-lg:pb-12">
           <ReadingGuide />

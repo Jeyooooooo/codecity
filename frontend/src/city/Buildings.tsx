@@ -1,8 +1,9 @@
 import { Line, useCursor } from '@react-three/drei'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef } from 'react'
 import { Color, InstancedBufferAttribute, InstancedMesh, type Group } from 'three'
 import { colors } from '../theme'
+import { daylight } from './daylight'
 import { KIND_IDS } from './kinds'
 import type { Building } from './layout'
 import { buildingEdges, createBuildingMaterial, depthMaterial, MODELS } from './models'
@@ -20,6 +21,7 @@ const LIFT_HEIGHT = 0.14
 export const MAX_FRAME_S = 0.05
 
 const pinColor = new Color(colors.pin)
+const [inkColor, paperColor] = [new Color(colors.ink), new Color(colors.paper)]
 const easeOut = (t: number) => 1 - (1 - t) ** 3
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t))
 
@@ -233,9 +235,11 @@ function riseProgress(time: number, building: Building, districtCount: number): 
 
 function Outline({ ref, building }: { ref: React.Ref<Group>; building: Building }) {
   const points = useMemo(() => buildingEdges(building), [building])
+  const line = useRef<ComponentRef<typeof Line>>(null!)
+  useFrame(() => line.current.material.color.copy(daylight.night.value < 0.5 ? inkColor : paperColor))
   return (
     <group ref={ref}>
-      <Line points={points} segments lineWidth={2} color={colors.ink} />
+      <Line ref={line} points={points} segments lineWidth={2} color={colors.ink} />
     </group>
   )
 }

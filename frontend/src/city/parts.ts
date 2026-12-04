@@ -1,9 +1,11 @@
-/** Helps to build small models, such as trains and airplanes, out of simple painted parts. */
+/** Helps to build small models, such as airplanes and birds, out of simple painted parts. */
 import {
+  BoxGeometry,
   BufferGeometry,
   Color,
   ExtrudeGeometry,
   Float32BufferAttribute,
+  LatheGeometry,
   MathUtils,
   Shape,
   ShapeGeometry,
@@ -13,7 +15,13 @@ import {
 } from 'three'
 
 export type Corners = [number, number][]
-export type Part = [color: string, geometry: BufferGeometry]
+export type Part = [color: string, geometry: BufferGeometry, extras?: Extras]
+interface Extras {
+  /** The light that it gives off at night */
+  glow?: string
+  /** The height and side of the axis that it spins around */
+  hub?: [y: number, z: number]
+}
 
 /** All parts in one geometry with a color at each corner, so that a model is a single draw call. */
 export function assemble(parts: Part[]): BufferGeometry {
@@ -23,11 +31,16 @@ export function assemble(parts: Part[]): BufferGeometry {
     const values = pieces.flatMap((piece) => [...piece.attributes[name].array])
     model.setAttribute(name, new Float32BufferAttribute(values, 3))
   }
-  const paint = pieces.flatMap((piece, i) => {
-    const color = new Color(parts[i][0]).toArray()
-    return Array.from({ length: piece.attributes.position.count }, () => color).flat()
-  })
-  model.setAttribute('color', new Float32BufferAttribute(paint, 3))
+  const setForEachPart = (name: string, valueOf: (part: Part) => number[]) => {
+    const values = pieces.flatMap((piece, i) => {
+      const value = valueOf(parts[i])
+      return Array.from({ length: piece.attributes.position.count }, () => value).flat()
+    })
+    model.setAttribute(name, new Float32BufferAttribute(values, 3))
+  }
+  setForEachPart('color', ([color]) => new Color(color).toArray())
+  setForEachPart('glow', ([, , extras]) => new Color(extras?.glow ?? '#000000').toArray())
+  setForEachPart('hub', ([, , extras]) => (extras?.hub ? [...extras.hub, 1] : [0, 0, 0]))
   return model
 }
 
@@ -42,6 +55,16 @@ export const fromAbove = (corners: Corners, bottom: number, thickness: number) =
   new ExtrudeGeometry(toShape(corners), { depth: thickness, bevelEnabled: false })
     .rotateX(Math.PI / 2)
     .translate(0, bottom + thickness, 0)
+
+/** A round body from its radius at each place along the model, from the back to the front. */
+export const round = (profile: Corners) =>
+  new LatheGeometry(
+    profile.map(([x, radius]) => new Vector2(radius, x)),
+    12,
+  ).rotateZ(-Math.PI / 2)
+
+export const box = (size: [number, number, number], x: number, y: number, z: number) =>
+  new BoxGeometry(...size).translate(x, y, z)
 
 /** The same without any thickness. */
 export const flat = (corners: Corners) => new ShapeGeometry(toShape(corners)).rotateX(Math.PI / 2)

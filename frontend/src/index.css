@@ -201,6 +201,44 @@
   box-shadow: 0 0 0 2px theme(colors.paper);
 }
 
+/* The times of a day, in the colors of the sea */
+@utility day-slider {
+  appearance: none;
+  height: 0.75rem;
+  border-radius: theme(borderRadius.full);
+  cursor: pointer;
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 3px solid theme(colors.paper);
+    border-radius: 50%;
+    background: theme(colors.ink);
+  }
+  &::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 3px solid theme(colors.paper);
+    border-radius: 50%;
+    background: theme(colors.ink);
+  }
+}
+
+/* The surroundings of the live city follow its time of day. Without a scene, it's noon. */
+@utility on-beach {
+  background: var(--sand, theme(colors.sand));
+}
+@utility on-meadow {
+  background: var(--meadow, theme(colors.meadow));
+}
+@utility on-sea {
+  color: var(--on-sea, theme(colors.ink));
+  @media (prefers-reduced-motion: no-preference) {
+    transition: color 500ms;
+  }
+}
+
 /* Only for a field whose container shows the ring instead */
 @utility no-focus-ring {
   outline: none;
@@ -242,7 +280,7 @@
     width: calc(2 * var(--notch));
     height: calc(2 * var(--notch));
     border-radius: 50%;
-    background: theme(colors.sand);
+    background: var(--sand, theme(colors.sand));
   }
   &::before {
     top: calc(-1 * var(--notch));

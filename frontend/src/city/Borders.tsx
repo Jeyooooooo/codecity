@@ -1,7 +1,8 @@
-import { useThree } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, type IUniform } from 'three'
-import { colors } from '../theme'
+import { BufferGeometry, Color, Float32BufferAttribute, MeshBasicMaterial, type IUniform } from 'three'
+import { colors, lights } from '../theme'
+import { daylight } from './daylight'
 import { districtOutline } from './Land'
 import type { CityLayout } from './layout'
 
@@ -9,6 +10,8 @@ const WIDTHS_PX = [4, 2.75, 2] // for folders at the top level, one level down, 
 const MIN_WIDTH = 0.05 // close up, the line grows with the land
 const MAX_SHARE = 0.08 // of the radius, so that a line never fills a small neighborhood
 const LIFT = 0.012 // above the grass
+const DAY_COLOR = new Color(colors.sign)
+const NIGHT_COLOR = new Color(lights.street)
 
 /**
  * A line along the edge of every neighborhood. It keeps its width on the screen, so the borders
@@ -27,6 +30,10 @@ export function Borders({ layout }: { layout: CityLayout }) {
     height.value = screenHeight
     invalidate()
   }, [height, screenHeight, invalidate])
+
+  // Green isn't visible in the dark, so the street lights go on. They don't fade in, because the colors
+  // in between look like the grass.
+  useFrame(() => material.color.copy(daylight.night.value < 0.5 ? DAY_COLOR : NIGHT_COLOR))
 
   return <mesh geometry={geometry} material={material} raycast={() => undefined} />
 }

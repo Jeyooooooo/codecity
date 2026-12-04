@@ -28,7 +28,7 @@ export function RepoInput({ initialValue = '' }: { initialValue?: string }) {
         Public GitHub repository
       </label>
       {/* The field and its button look like one control, so the focus ring goes around both. */}
-      <div className="flex rounded-full bg-paper p-1.5 has-[input:focus-visible]:focus-ring">
+      <div className="flex rounded-full bg-paper p-1.5 text-ink has-[input:focus-visible]:focus-ring">
         <input
           ref={input}
           id={id}

@@ -7,4 +7,4 @@ export const primaryButton =
 export const pill =
   'pressable flex cursor-pointer items-center gap-2 rounded-full bg-paper px-4 pt-2.5 pb-2 leading-tight font-semibold whitespace-nowrap hover:bg-mist'
 
-export const textLink = 'font-semibold underline decoration-2 underline-offset-4 hover:text-pin'
+export const textLink = 'font-semibold underline decoration-2 underline-offset-4 hover:decoration-pin'

@@ -45,19 +45,23 @@ export const boat = {
   jib: '#E2894A',
 } as const
 
-export const train = {
-  engine: '#D9622B',
-  body: '#F3C969',
-  roof: '#FDFEFC',
-  window: '#24474B',
-  wheels: '#3B4644',
+export const airplanes = {
+  airliner: { body: '#FDFEFC', wing: '#E4EDEC', trim: '#E2894A' },
+  jet: { body: '#34618C', wing: '#DCE6EA', trim: '#F3C969' },
+  freighter: { body: '#7FA39B', wing: '#A9C2BA', trim: '#F3E3B5' },
+  biplane: { body: '#C4483A', wing: '#F7E3B5', trim: '#FDFEFC' },
+  seaplane: { body: '#F3C148', wing: '#FDFEFC', trim: '#2F6A88' },
+  glass: '#24474B',
+  metal: '#3B4644',
 } as const
 
-export const airplane = {
-  body: '#FDFEFC',
-  wing: '#E4EDEC',
-  tail: '#E2894A',
-  window: '#24474B',
+/** Lights that go on when it gets dark */
+export const lights = {
+  window: '#FFD08A',
+  street: '#F5CE86', // along the borders of the neighborhoods
+  left: '#FF4A4A', // on the wings of airplanes
+  right: '#4DFF9A',
+  tail: '#FFFFFF',
 } as const
 
 export const bird = { body: '#FDFEFC', wing: '#FDFEFC', tip: '#3F5653' } as const
@@ -69,9 +73,6 @@ export const land = {
   earth: '#7D9B68', // the sides of raised neighborhoods
   trees: ['#5C9E5F', '#6DAE62', '#4B8D60', '#88BC5E'],
   trunk: '#7A5B43',
-  gravel: '#DCD3BC', // under the railway
-  sleepers: '#85694F',
-  rails: '#4C5A58',
   /** Used while a metric colors the buildings, so the land doesn't compete with the data. */
   quiet: '#EEF2EC',
 } as const

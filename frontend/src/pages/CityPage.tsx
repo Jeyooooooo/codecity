@@ -27,6 +27,7 @@ import { PageLink } from '../components/PageLink'
 import { SearchBox } from '../components/SearchBox'
 import { HomePill, SiteHeader } from '../components/SiteHeader'
 import { pill } from '../components/styles'
+import { TimeControl } from '../components/TimeControl'
 import { WelcomeLine, WelcomeSign } from '../components/WelcomeSign'
 import { APP_NAME } from '../config'
 import { isFocusFree } from '../focus'
@@ -96,7 +97,7 @@ type PanelId = 'hotspots' | 'overview'
 
 const DESKTOP_INSETS: Insets = { top: 40, right: 20, bottom: 90, left: 380 }
 const DOCK_INSET = 376 // the right side while it holds panels
-const MOBILE_INSETS: Insets = { top: 170, right: 0, bottom: 110, left: 0 }
+const MOBILE_INSETS: Insets = { top: 170, right: 0, bottom: 160, left: 0 }
 const PIN_SPACE = 150 // the camera aims at the ground, so leave room for the building and its pin
 const SHEET_SHARE = 0.45 // of the window's height, the same as in the class name below
 
@@ -198,6 +199,14 @@ function City({ analysis }: { analysis: Analysis }) {
       scale={layout.heightScale}
     />
   )
+  // The layers that measure something are always shown in the light of noon.
+  const timeControl = layer.colorOf ? (
+    <p className="w-fit rounded-full bg-paper px-4 pt-2.5 pb-2 leading-tight">
+      Always daylight in this layer
+    </p>
+  ) : (
+    <TimeControl />
+  )
   const panelToggles = (
     <div ref={toggles} className="pointer-events-auto flex shrink-0 justify-end gap-2">
       <PanelToggle id="hotspots" open={panel === 'hotspots'} onToggle={togglePanel}>
@@ -245,11 +254,13 @@ function City({ analysis }: { analysis: Analysis }) {
           </div>
           <div className="flex min-h-0 w-88 shrink-0 flex-col gap-4">
             {panelToggles}
-            {panelOpen && (
+            {panelOpen ? (
               <div className="pointer-events-none flex min-h-0 flex-1 flex-col gap-4 *:pointer-events-auto">
                 {inspector}
                 {openPanel}
               </div>
+            ) : (
+              <div className="mt-auto flex justify-end">{timeControl}</div>
             )}
           </div>
         </div>
@@ -263,6 +274,7 @@ function City({ analysis }: { analysis: Analysis }) {
             {mapKey}
           </div>
           <div className="flex flex-col gap-2">
+            {!panelOpen && timeControl}
             <div className="flex items-center justify-between gap-2">
               <div className="pointer-events-auto rounded-full bg-paper px-3.5 pt-2 pb-1.5 text-note tabular-nums">
                 <HeightText scale={layout.heightScale} />
