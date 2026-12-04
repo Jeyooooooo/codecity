@@ -1,4 +1,4 @@
-"""Stores finished analyses as JSON files, one per repo, named owner__name@commit.json."""
+"""Stores finished analyses as JSON files, one per repo, named owner__name@commit.v2.json."""
 
 import logging
 import os
@@ -12,6 +12,9 @@ from .schemas import AnalysisResult
 
 logger = logging.getLogger(__name__)
 
+# Raise this when the analysis changes, so results from before aren't used anymore.
+ANALYSIS_VERSION = 2
+
 
 class AnalysisCache:
     def __init__(self, folder: Path) -> None:
@@ -23,7 +26,7 @@ class AnalysisCache:
         return f"{repo.owner}__{repo.name}@".lower()
 
     def _path(self, repo: RepoRef, commit: str) -> Path:
-        return self._folder / f"{self._prefix(repo)}{commit}.json"
+        return self._folder / f"{self._prefix(repo)}{commit}.v{ANALYSIS_VERSION}.json"
 
     def get(self, repo: RepoRef, commit: str) -> AnalysisResult | None:
         try:

@@ -1,6 +1,7 @@
 """Reads git history: changes, last modified date, and contributor count for each file.
 
-Author emails are used only in memory, to count distinct people. They're never returned or stored.
+Author names and emails are used only in memory: emails to count distinct people, and names to keep
+them out of the file descriptions. They're never part of a result or stored.
 """
 
 from collections import Counter
@@ -56,6 +57,14 @@ def read_history(root: Path, *, max_commits: int, deadline: Deadline) -> History
     # surrogateescape matches how Python reads file names that aren't valid UTF-8 from disk.
     log = output.decode("utf-8", "surrogateescape")
     return parse_log(log, shallow_commits=_shallow_commits(root), max_commits=max_commits)
+
+
+def read_author_names(root: Path, *, max_commits: int, deadline: Deadline) -> set[str]:
+    """The names in the analyzed commits, only meant for keeping them out of the result."""
+    output = run_git(
+        ["log", f"--max-count={max_commits}", "-z", "--format=%aN"], deadline, cwd=root
+    )
+    return set(output.decode("utf-8", "replace").split("\0"))
 
 
 def _shallow_commits(root: Path) -> frozenset[str]:

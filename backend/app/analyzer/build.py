@@ -1,16 +1,18 @@
 """Assembles the final analysis result."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 
 from ..config import Settings
 from ..schemas import AnalysisResult, DirNode, FileNode, Summary
 from .clone import RepoRef, temporary_clone
+from .describe import Description, describe_files
 from .files import SourceFile, scan_files
 from .git import Deadline, run_git
-from .history import FileHistory, History, read_history
+from .history import FileHistory, History, read_author_names, read_history
 from .metrics import hotspot_scores, language_stats, timeline, top_hotspots
+from .prose import known_people
 
 SHORT_COMMIT_LENGTH = 7
 
@@ -39,13 +41,19 @@ def analyze_folder(
     commit = run_git(["rev-parse", "HEAD"], deadline, cwd=root).decode("ascii").strip()
     files = scan_files(root, max_files=settings.max_files, deadline=deadline)
     history = read_history(root, max_commits=settings.history_depth, deadline=deadline)
-    return commit, build_result(repo_name, commit, files, history)
+    names = read_author_names(root, max_commits=settings.history_depth, deadline=deadline)
+    descriptions = describe_files(root, files, known_people(names), deadline)
+    return commit, build_result(repo_name, commit, files, history, descriptions)
 
 
 def build_result(
-    repo_name: str, commit: str, files: list[SourceFile], history: History
+    repo_name: str,
+    commit: str,
+    files: list[SourceFile],
+    history: History,
+    descriptions: Mapping[str, Description],
 ) -> AnalysisResult:
-    nodes = _file_nodes(files, history)
+    nodes = _file_nodes(files, history, descriptions)
     return AnalysisResult(
         repo=repo_name,
         commit=commit[:SHORT_COMMIT_LENGTH],
@@ -63,7 +71,9 @@ def build_result(
     )
 
 
-def _file_nodes(files: list[SourceFile], history: History) -> list[FileNode]:
+def _file_nodes(
+    files: list[SourceFile], history: History, descriptions: Mapping[str, Description]
+) -> list[FileNode]:
     # A file missing from the history was last changed before the analyzed commits began,
     # so the oldest analyzed date is the latest it can have been modified.
     unchanged = FileHistory(changes=0, last_modified=history.oldest_commit, contributors=0)
@@ -83,6 +93,9 @@ def _file_nodes(files: list[SourceFile], history: History) -> list[FileNode]:
                 last_modified=past[file.path].last_modified,
                 contributors=past[file.path].contributors,
                 hotspot=scores[file.path],
+                description=descriptions[file.path].text,
+                defines=descriptions[file.path].defines,
+                uses=descriptions[file.path].uses,
             )
         )
     return nodes

@@ -9,6 +9,7 @@ import { formatNumber } from '../format'
 
 const SECTIONS = {
   buildings: 'What the buildings mean',
+  descriptions: 'Where descriptions come from',
   metrics: 'What the metrics mean',
   hotspots: 'How hotspots are calculated',
   limits: 'Limits',
@@ -97,6 +98,20 @@ export default function About() {
             </p>
           </Section>
 
+          <Section id="descriptions">
+            <p>
+              Click a building to read what its file is for. The text is the file&apos;s own: the comment
+              at the top of the code, the first paragraph of a document, or the description in a settings
+              file. {APP_NAME} doesn&apos;t write any of it, so a description is as good, and as up to
+              date, as the project keeps it.
+            </p>
+            <p>
+              Files without such a text show the main names in their code instead: what they define, and
+              sometimes what they use from the rest of the project. Some files, such as images and plain
+              data, have neither.
+            </p>
+          </Section>
+
           <Section id="metrics">
             <dl className="space-y-3">
               {METRICS.map(([term, meaning]) => (
@@ -163,7 +178,8 @@ export default function About() {
               Only public repositories can be analyzed. The server downloads a temporary copy, reads its
               files and history without running anything, and deletes it. What it keeps is the finished
               result, so the same city opens faster next time. Contributors appear only as a number per
-              file, never with names or email addresses.
+              file. Descriptions leave out sentences that contain email addresses, author credits, or
+              people&apos;s names, as far as the server can recognize them.
             </p>
             <p>
               There are no accounts and no tracking scripts. The server holds visitors&apos; IP addresses

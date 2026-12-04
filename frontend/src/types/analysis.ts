@@ -29,6 +29,10 @@ export interface FileNode {
   lastModified: string // YYYY-MM-DD
   contributors: number
   hotspot: number // 0 to 1
+  description?: string // what the file says about itself
+  // The main names in the code, only when there is no description
+  defines?: string[]
+  uses?: string[]
 }
 
 export interface DirNode {

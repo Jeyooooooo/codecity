@@ -3,6 +3,7 @@ import type { Building } from '../city/layout'
 import { formatCount, formatDate, formatNumber } from '../format'
 import type { Summary } from '../types/analysis'
 import { FilePath } from './FilePath'
+import { FilePurpose } from './FilePurpose'
 import { KindIcon } from './KindIcon'
 import { Panel } from './Panel'
 
@@ -31,7 +32,10 @@ export function Inspector({ building, summary, onClose }: InspectorProps) {
           {file.language}, {KINDS[kind].label.toLowerCase()}
         </span>
       </p>
-      <dl className="mt-4 flex gap-7 tabular-nums">
+      <div className="mt-4">
+        <FilePurpose file={file} />
+      </div>
+      <dl className="mt-5 flex gap-7 tabular-nums">
         <Figure label="lines" value={formatNumber(file.lines)} />
         <Figure label={file.changes === 1 ? 'change' : 'changes'} value={formatNumber(file.changes)} />
         <Figure label="hotspot score" value={file.hotspot.toFixed(2)} />

@@ -43,6 +43,11 @@ class FileNode(ApiModel):
     last_modified: date
     contributors: int
     hotspot: float = Field(ge=0, le=1)
+    # What the file says about itself or, without that, the main names it defines and uses. The
+    # JSON leaves out the empty ones.
+    description: str | None = Field(default=None, exclude_if=lambda text: text is None)
+    defines: list[str] = Field(default=[], exclude_if=lambda names: not names)
+    uses: list[str] = Field(default=[], exclude_if=lambda names: not names)
 
 
 class DirNode(ApiModel):

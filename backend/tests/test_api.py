@@ -65,6 +65,16 @@ def test_damaged_cache_files_are_ignored(client, github, settings, analysis_coun
     assert len(analysis_count) == 2
 
 
+def test_results_of_an_older_analysis_version_are_replaced(
+    client, github, settings, analysis_count, monkeypatch
+):
+    client.get("/api/analyze/acme/city")
+    monkeypatch.setattr("app.cache.ANALYSIS_VERSION", 999)
+    client.get("/api/analyze/acme/city")
+    assert len(analysis_count) == 2
+    assert len(list(settings.cache_dir.iterdir())) == 1
+
+
 def test_cache_keeps_similar_repo_names_apart(github, settings, client):
     result = client.get("/api/analyze/acme/city").json()
     cache = AnalysisCache(settings.cache_dir)

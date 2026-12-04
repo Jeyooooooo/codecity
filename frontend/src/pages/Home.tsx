@@ -68,9 +68,9 @@ export default function Home() {
           <div className="pointer-events-none absolute inset-x-0 bottom-28 z-20 max-lg:hidden">
             <div className="page-width flex justify-end">
               <p className="pointer-events-auto rounded-full bg-paper px-4 pt-2 pb-1.5">
-                This island is{' '}
+                You&apos;re looking at {parseRepo(HOME_REPO)!.name}, a real project.{' '}
                 <Link to={cityPath(parseRepo(HOME_REPO)!)} className={textLink}>
-                  {analysis.repo}
+                  Explore it
                 </Link>
               </p>
             </div>
