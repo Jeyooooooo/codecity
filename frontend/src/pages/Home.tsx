@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
 import { wakeServer } from '../api/client'
 import { cityPath, parseRepo } from '../api/repoRef'
-import { findShowcase, loadShowcaseIndex } from '../api/showcase'
+import { findShowcase, getLoadedIndex, loadShowcaseIndex } from '../api/showcase'
 import type { Insets } from '../city/CameraControls'
+import { PageLink } from '../components/PageLink'
 import { ReadingGuide } from '../components/ReadingGuide'
 import { RepoInput } from '../components/RepoInput'
 import { Dunes, Shore } from '../components/Shore'
@@ -25,17 +26,24 @@ export default function Home() {
   const isDesktop = useIsDesktop()
   const { hash } = useLocation()
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
-  const [showcase, setShowcase] = useState<ShowcaseEntry[] | 'failed' | null>(null)
+  const [showcase, setShowcase] = useState<ShowcaseEntry[] | 'failed' | null>(
+    getLoadedIndex,
+  )
 
   useEffect(() => {
     wakeServer().catch(() => undefined) // only a head start for the server, so stay quiet
     loadShowcaseIndex().then(setShowcase, () => setShowcase('failed'))
     void findShowcase(parseRepo(HOME_REPO)!).then(setAnalysis)
+    void import('./CityPage') // most links here lead there, so have it ready
   }, [])
 
+  // The page was too short to scroll to the section before the gallery had loaded, so do it now.
+  const wasTooShort = useRef(showcase === null)
   useEffect(() => {
+    if (!wasTooShort.current || showcase === null) return
+    wasTooShort.current = false
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView()
-  }, [hash, showcase]) // again after the gallery has loaded, because the page is taller then
+  }, [hash, showcase])
 
   return (
     <>
@@ -69,9 +77,9 @@ export default function Home() {
             <div className="page-width flex justify-end">
               <p className="pointer-events-auto rounded-full bg-paper px-4 pt-2 pb-1.5">
                 You&apos;re looking at {parseRepo(HOME_REPO)!.name}, a real project.{' '}
-                <Link to={cityPath(parseRepo(HOME_REPO)!)} className={textLink}>
+                <PageLink to={cityPath(parseRepo(HOME_REPO)!)} className={textLink}>
                   Explore it
-                </Link>
+                </PageLink>
               </p>
             </div>
           </div>

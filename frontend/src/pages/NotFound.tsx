@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { PageLink } from '../components/PageLink'
 import { SiteHeader } from '../components/SiteHeader'
 import { textLink } from '../components/styles'
 import { APP_NAME } from '../config'
@@ -15,9 +15,9 @@ export function NotFound() {
           <span className="font-mono wrap-anywhere">/city/owner/repo</span>.
         </p>
         <p className="mt-7">
-          <Link to="/" className={textLink}>
+          <PageLink to="/" className={textLink}>
             Go to the home page
-          </Link>
+          </PageLink>
         </p>
       </main>
     </>

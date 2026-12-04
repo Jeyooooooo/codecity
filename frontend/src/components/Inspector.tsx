@@ -24,7 +24,7 @@ export function Inspector({ building, summary, onClose }: InspectorProps) {
       closeLabel="Close file details"
       onClose={onClose}
       takesFocus
-      className="max-h-full shrink-0 animate-slide-in motion-reduce:animate-none"
+      className="max-h-full shrink-0"
     >
       <p className="flex items-end gap-2.5 leading-tight">
         <KindIcon kind={kind} />

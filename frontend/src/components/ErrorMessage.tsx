@@ -1,5 +1,5 @@
-import { Link } from 'react-router'
 import type { ApiError, ApiErrorKind } from '../api/client'
+import { PageLink } from './PageLink'
 import { RepoInput } from './RepoInput'
 import { primaryButton, textLink } from './styles'
 
@@ -50,9 +50,9 @@ export function ErrorMessage({ error, repo, onRetry }: ErrorMessageProps) {
         )}
       </div>
       <p className="mt-7">
-        <Link to="/#showcase" className={textLink}>
+        <PageLink to="/#showcase" className={textLink}>
           Open a city from the showcase
-        </Link>
+        </PageLink>
       </p>
     </section>
   )

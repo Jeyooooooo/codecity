@@ -1,11 +1,13 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { KIND_IDS, KINDS, type Kind } from '../city/kinds'
 import { KindIcon } from '../components/KindIcon'
+import { PageLink } from '../components/PageLink'
 import { SiteFooter } from '../components/SiteFooter'
 import { SiteHeader } from '../components/SiteHeader'
 import { textLink } from '../components/styles'
 import { APP_NAME, LIMITS } from '../config'
 import { formatNumber } from '../format'
+import { useCurrentSection, whenSeen } from '../motion'
 
 const SECTIONS = {
   buildings: 'What the buildings mean',
@@ -16,6 +18,7 @@ const SECTIONS = {
   privacy: 'Privacy',
   'prior-work': 'Prior work',
 }
+const SECTION_IDS = Object.keys(SECTIONS)
 
 const METRICS = [
   ['Lines', 'Lines of text in the file, without blank ones. This sets the height of the building.'],
@@ -58,20 +61,7 @@ export default function About() {
       <title>{`About - ${APP_NAME}`}</title>
       <SiteHeader />
       <div className="page-width flex-1 pt-4 pb-20 max-lg:px-3 max-lg:pt-0 max-lg:pb-8 lg:grid lg:grid-cols-[17rem_minmax(0,52rem)] lg:gap-10">
-        <nav aria-label="On this page" className="sticky top-8 -ml-4 self-start max-lg:hidden">
-          <ul className="space-y-1">
-            {Object.entries(SECTIONS).map(([id, title]) => (
-              <li key={id}>
-                <a
-                  href={`#${id}`}
-                  className="block w-fit rounded-full px-4 pt-2 pb-1.5 leading-tight font-semibold hover:bg-paper"
-                >
-                  {title}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <SectionList />
         <main className="rounded-panel bg-paper px-14 pt-12 pb-16 max-lg:px-5 max-lg:pt-7 max-lg:pb-10">
           <h1 className="text-display leading-tight font-black">
             About {APP_NAME}
@@ -82,10 +72,12 @@ export default function About() {
           </p>
 
           <Section id="buildings">
-            <ul className="space-y-4">
-              {KIND_IDS.map((kind) => (
+            <ul {...whenSeen} className="space-y-4">
+              {KIND_IDS.map((kind, i) => (
                 <li key={kind} className="flex items-end gap-4">
-                  <KindIcon kind={kind} className="h-12 w-10" />
+                  <div className="rise-in" style={{ '--order': i } as CSSProperties}>
+                    <KindIcon kind={kind} className="h-12 w-10" />
+                  </div>
                   <p>
                     <strong>{KINDS[kind].label}.</strong> {KIND_NOTES[kind]}
                   </p>
@@ -212,6 +204,34 @@ export default function About() {
       </div>
       <SiteFooter />
     </div>
+  )
+}
+
+/** The sections of the page. A marker moves along to the one being read. */
+function SectionList() {
+  const [current, choose] = useCurrentSection(SECTION_IDS)
+  return (
+    <nav aria-label="On this page" className="sticky top-8 -ml-4 self-start max-lg:hidden">
+      <ul className="relative">
+        <li
+          aria-hidden
+          className="absolute inset-x-0 top-0 h-10 rounded-full bg-paper transition-transform duration-300 ease-out motion-reduce:transition-none"
+          style={{ transform: `translateY(${SECTION_IDS.indexOf(current) * 100}%)` }}
+        />
+        {Object.entries(SECTIONS).map(([id, title]) => (
+          <li key={id} className="relative">
+            <PageLink
+              to={`#${id}`}
+              aria-current={id === current ? 'location' : undefined}
+              onClick={() => choose(id)}
+              className="flex h-10 items-center rounded-full px-4 pt-0.5 leading-tight font-semibold hover:underline hover:decoration-2 hover:underline-offset-4"
+            >
+              {title}
+            </PageLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
   )
 }
 

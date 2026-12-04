@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { cityPath, INVALID_REPO_MESSAGE, parseRepo, type RepoRef } from '../api/repoRef'
 import { useCity } from '../api/useCity'
@@ -23,12 +23,14 @@ import { HotspotPanel } from '../components/HotspotPanel'
 import { Inspector } from '../components/Inspector'
 import { LoadingState } from '../components/LoadingState'
 import { MapKey } from '../components/MapKey'
+import { PageLink } from '../components/PageLink'
 import { SearchBox } from '../components/SearchBox'
 import { HomePill, SiteHeader } from '../components/SiteHeader'
 import { pill } from '../components/styles'
 import { WelcomeLine, WelcomeSign } from '../components/WelcomeSign'
 import { APP_NAME } from '../config'
 import { isFocusFree } from '../focus'
+import { canAnimatePages } from '../motion'
 import type { Analysis } from '../types/analysis'
 import { useIsDesktop } from '../useMediaQuery'
 
@@ -183,7 +185,9 @@ function City({ analysis }: { analysis: Analysis }) {
     <SearchBox
       paths={paths}
       onPickFile={visit}
-      onOpenRepo={(repo) => void navigate(cityPath(repo))}
+      onOpenRepo={(repo) =>
+        void navigate(cityPath(repo), { viewTransition: canAnimatePages() })
+      }
     />
   )
   const mapKey = (
@@ -203,9 +207,9 @@ function City({ analysis }: { analysis: Analysis }) {
         Overview
       </PanelToggle>
       {isDesktop && (
-        <Link to="/about" className={pill}>
+        <PageLink to="/about" className={pill}>
           About
-        </Link>
+        </PageLink>
       )}
     </div>
   )

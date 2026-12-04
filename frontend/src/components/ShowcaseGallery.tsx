@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useRef, type CSSProperties } from 'react'
 import { formatNumber } from '../format'
+import { whenSeen } from '../motion'
 import type { ShowcaseEntry } from '../types/analysis'
 import { useRemovedCities } from '../useRemovedCities'
+import { PageLink } from './PageLink'
 
 /** A ferry ticket to each city. Visitors can remove the ones they don't want to see. */
 export function ShowcaseGallery({ entries }: { entries: ShowcaseEntry[] }) {
@@ -24,15 +25,16 @@ export function ShowcaseGallery({ entries }: { entries: ShowcaseEntry[] }) {
     <div ref={section}>
       {shown.length > 0 ? (
         <ul className="grid gap-8 max-xl:max-w-3xl xl:grid-cols-2 max-sm:gap-6">
-          {shown.map((entry) => (
-            <Ticket
-              key={entry.repo}
-              entry={entry}
-              onRemove={() => {
-                changed.current = entry.repo
-                remove(entry.repo)
-              }}
-            />
+          {shown.map((entry, i) => (
+            <li key={entry.repo} {...whenSeen} style={{ '--order': i % 2 } as CSSProperties}>
+              <Ticket
+                entry={entry}
+                onRemove={() => {
+                  changed.current = entry.repo
+                  remove(entry.repo)
+                }}
+              />
+            </li>
           ))}
         </ul>
       ) : (
@@ -50,7 +52,7 @@ export function ShowcaseGallery({ entries }: { entries: ShowcaseEntry[] }) {
                 changed.current = repo
                 putBack(repo)
               }}
-              className="max-w-full cursor-pointer rounded-full border-2 border-ink px-4 pt-1.5 pb-1 text-left leading-tight font-semibold wrap-anywhere hover:bg-ink hover:text-paper"
+              className="pressable max-w-full cursor-pointer rounded-full border-2 border-ink px-4 pt-1.5 pb-1 text-left leading-tight font-semibold wrap-anywhere hover:bg-ink hover:text-paper"
             >
               Put back {repo}
             </button>
@@ -68,8 +70,8 @@ function Ticket({ entry, onRemove }: { entry: ShowcaseEntry; onRemove: () => voi
   const { repo, files, lines, thumbnail } = entry
   const [owner, name] = repo.split('/')
   return (
-    <li className="group flex max-sm:flex-col">
-      <Link
+    <div className="group flex h-full drop-in max-sm:flex-col">
+      <PageLink
         to={`/city/${repo}`}
         tabIndex={-1} // the stub has the same link
         aria-hidden
@@ -85,7 +87,7 @@ function Ticket({ entry, onRemove }: { entry: ShowcaseEntry; onRemove: () => voi
             className="block size-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 motion-reduce:transition-none"
           />
         )}
-      </Link>
+      </PageLink>
       <div className="ticket-stub flex w-60 shrink-0 flex-col bg-sign px-6 pt-6 pb-5 text-paper max-sm:w-full">
         <h3 className="leading-tight wrap-anywhere">
           <span className="block text-note font-semibold">
@@ -99,13 +101,13 @@ function Ticket({ entry, onRemove }: { entry: ShowcaseEntry; onRemove: () => voi
           <Fact label="Lines" value={lines} />
         </dl>
         <div className="mt-auto flex items-center justify-between gap-3">
-          <Link
+          <PageLink
             to={`/city/${repo}`}
             data-repo={repo}
-            className="rounded-full bg-paper px-4 pt-2.5 pb-2 leading-tight font-bold text-ink hover:bg-mist"
+            className="pressable rounded-full bg-paper px-4 pt-2.5 pb-2 leading-tight font-bold text-ink hover:bg-mist"
           >
             Open city<span className="sr-only"> of {repo}</span>
-          </Link>
+          </PageLink>
           <button
             type="button"
             onClick={onRemove}
@@ -115,7 +117,7 @@ function Ticket({ entry, onRemove }: { entry: ShowcaseEntry; onRemove: () => voi
           </button>
         </div>
       </div>
-    </li>
+    </div>
   )
 }
 

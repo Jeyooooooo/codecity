@@ -1,5 +1,5 @@
-import { Link } from 'react-router'
 import { APP_NAME, APP_TAGLINE } from '../config'
+import { PageLink } from './PageLink'
 
 export function SiteFooter() {
   return (
@@ -15,9 +15,9 @@ export function SiteFooter() {
             ['/#showcase', 'Showcase'],
             ['/about', 'About'],
           ].map(([to, label]) => (
-            <Link key={to} to={to} className="rounded decoration-2 underline-offset-6 hover:underline">
+            <PageLink key={to} to={to} className="nav-link after:bg-current!">
               {label}
-            </Link>
+            </PageLink>
           ))}
         </nav>
       </div>

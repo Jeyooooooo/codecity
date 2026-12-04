@@ -11,14 +11,21 @@ async function fetchShowcaseJson<T>(file: string): Promise<T> {
 }
 
 let index: Promise<ShowcaseEntry[]> | undefined
+let loadedIndex: ShowcaseEntry[] | null = null
 
 export function loadShowcaseIndex(): Promise<ShowcaseEntry[]> {
-  index ??= fetchShowcaseJson<ShowcaseEntry[]>('index.json').catch((error: unknown) => {
-    index = undefined // allow another try
-    throw error
-  })
+  index ??= fetchShowcaseJson<ShowcaseEntry[]>('index.json').then(
+    (entries) => (loadedIndex = entries),
+    (error: unknown) => {
+      index = undefined // allow another try
+      throw error
+    },
+  )
   return index
 }
+
+/** The index if it's here already. With it, a page has its full height right away. */
+export const getLoadedIndex = () => loadedIndex
 
 export const loadShowcase = (file: string) => fetchShowcaseJson<Analysis>(file)
 

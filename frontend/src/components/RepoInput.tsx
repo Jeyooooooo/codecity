@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { cityPath, INVALID_REPO_MESSAGE, parseRepo } from '../api/repoRef'
+import { canAnimatePages } from '../motion'
 import { primaryButton } from './styles'
 
 export function RepoInput({ initialValue = '' }: { initialValue?: string }) {
@@ -14,7 +15,7 @@ export function RepoInput({ initialValue = '' }: { initialValue?: string }) {
     event.preventDefault()
     const repo = parseRepo(text)
     if (repo) {
-      void navigate(cityPath(repo))
+      void navigate(cityPath(repo), { viewTransition: canAnimatePages() })
     } else {
       setInvalid(true)
       input.current.focus()

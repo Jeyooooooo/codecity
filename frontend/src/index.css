@@ -3,6 +3,7 @@
 
 @theme {
   --animate-slide-in: slide-in 220ms ease-out;
+  --animate-slide-up: slide-up 220ms ease-out;
 
   @keyframes slide-in {
     from {
@@ -10,7 +11,178 @@
       opacity: 0;
     }
   }
+
+  @keyframes slide-up {
+    from {
+      transform: translateY(2rem);
+      opacity: 0;
+    }
+  }
 }
+
+/* --- Motion ---------------------------------------------------------------------------------- */
+
+/* Controls give way a little when pressed. */
+@utility pressable {
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      scale 130ms ease-out,
+      background-color 130ms ease-out,
+      color 130ms ease-out;
+    &:active {
+      scale: 0.94;
+    }
+  }
+}
+
+/* A line grows below the link. On the page it leads to, the line is pink and stays. */
+@utility nav-link {
+  border-radius: theme(borderRadius.DEFAULT);
+  &::after {
+    content: '';
+    display: block;
+    height: 2px;
+    background: currentColor;
+    scale: 0 1;
+    transform-origin: left;
+    @media (prefers-reduced-motion: no-preference) {
+      transition: scale 220ms ease-out;
+    }
+  }
+  &:hover::after,
+  &[aria-current='page']::after {
+    scale: 1;
+  }
+  &[aria-current='page']::after {
+    background: theme(colors.pin);
+  }
+}
+
+/* How things appear when the element around them has `whenSeen` (motion.ts) and scrolls into view.
+   Set --order to let them follow each other. */
+@utility rise-in {
+  @media (prefers-reduced-motion: no-preference) {
+    transform-origin: bottom;
+    transition: transform 700ms cubic-bezier(0.2, 0.8, 0.3, 1) calc(var(--order, 0) * 110ms);
+    [data-seen='false'] & {
+      transform: scaleY(0);
+    }
+  }
+}
+
+@utility drop-in {
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      transform 600ms cubic-bezier(0.2, 0.8, 0.3, 1) calc(var(--order, 0) * 130ms),
+      opacity 300ms ease-out calc(var(--order, 0) * 130ms);
+    [data-seen='false'] & {
+      transform: translateY(3rem) rotate(-2deg);
+      opacity: 0;
+    }
+  }
+}
+
+@utility wipe-in {
+  @media (prefers-reduced-motion: no-preference) {
+    clip-path: inset(0);
+    transition: clip-path 900ms cubic-bezier(0.2, 0.8, 0.3, 1);
+    [data-seen='false'] & {
+      clip-path: inset(0 100% 0 0);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Only for a moment, see glideOnce in motion.ts */
+  html[data-gliding] {
+    scroll-behavior: smooth;
+  }
+
+  /* On the way to another page, a wave washes over the window and leaves the new page behind. The
+     element only exists to get a layer above both pages. The wave is drawn on that layer. */
+  .tide {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+    view-transition-name: tide;
+  }
+}
+
+/* The water between the edges of the wave is higher than the window. It covers the window halfway
+   through, and that's when the pages change places. */
+@keyframes tide {
+  from {
+    transform: translateY(100lvh);
+  }
+  to {
+    transform: translateY(-160lvh);
+  }
+}
+@keyframes behind-the-tide {
+  0%,
+  50% {
+    opacity: 0;
+  }
+  50.01%,
+  100% {
+    opacity: 1;
+  }
+}
+
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(tide) {
+  width: 100vw;
+  height: 160lvh;
+  background: url('./tide.svg?inline') center / 100% 100%;
+  animation: tide 900ms cubic-bezier(0.4, 0.1, 0.6, 0.9) both;
+}
+::view-transition-image-pair(tide) {
+  display: none;
+}
+::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  animation: behind-the-tide 900ms linear both;
+  mix-blend-mode: normal;
+}
+
+/* The tide on the home page follows the scroll position, where browsers support that. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .shore {
+      view-timeline: --shore;
+    }
+    .tide-far,
+    .tide-near {
+      animation: wash linear both;
+      animation-timeline: --shore;
+    }
+    .tide-far {
+      --reach: 28px;
+    }
+    .tide-near {
+      --reach: 16px;
+    }
+    @keyframes wash {
+      0%,
+      100% {
+        transform: translateY(var(--reach));
+      }
+      50% {
+        transform: none;
+      }
+    }
+  }
+}
+
+/* --- Shapes ---------------------------------------------------------------------------------- */
 
 /* A road sign: green enamel with a white line just inside its edge */
 @utility sign {
@@ -46,39 +218,52 @@
   }
 }
 
-/* A ticket is torn along the line between its picture and its stub, with a notch at both ends. */
+/* A ticket is torn along the line between its picture and its stub, with a notch at both ends. The
+   notches are circles in the color of the beach. Cutting them out with a mask makes the page stutter
+   when the tickets come into view. */
 @utility ticket-picture {
-  --notch: 0.8rem;
   border-radius: theme(borderRadius.sign) 0 0 theme(borderRadius.sign);
-  mask:
-    radial-gradient(circle at 100% 0, transparent var(--notch), black calc(var(--notch) + 0.5px))
-      intersect,
-    radial-gradient(circle at 100% 100%, transparent var(--notch), black calc(var(--notch) + 0.5px));
   @media (width < 40rem) {
     border-radius: theme(borderRadius.sign) theme(borderRadius.sign) 0 0;
-    mask:
-      radial-gradient(circle at 0 100%, transparent var(--notch), black calc(var(--notch) + 0.5px))
-        intersect,
-      radial-gradient(circle at 100% 100%, transparent var(--notch), black calc(var(--notch) + 0.5px));
   }
 }
 
 @utility ticket-stub {
   --notch: 0.8rem;
+  --corner: calc(-1 * var(--notch) - 3px); /* from inside the border to around the corner */
+  position: relative;
   border-left: 3px dashed theme(colors.paper);
   border-radius: 0 theme(borderRadius.sign) theme(borderRadius.sign) 0;
-  mask:
-    radial-gradient(circle at 0 0, transparent var(--notch), black calc(var(--notch) + 0.5px))
-      intersect,
-    radial-gradient(circle at 0 100%, transparent var(--notch), black calc(var(--notch) + 0.5px));
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    left: var(--corner);
+    width: calc(2 * var(--notch));
+    height: calc(2 * var(--notch));
+    border-radius: 50%;
+    background: theme(colors.sand);
+  }
+  &::before {
+    top: calc(-1 * var(--notch));
+  }
+  &::after {
+    bottom: calc(-1 * var(--notch));
+  }
   @media (width < 40rem) {
     border-top: 3px dashed theme(colors.paper);
     border-left: 0;
     border-radius: 0 0 theme(borderRadius.sign) theme(borderRadius.sign);
-    mask:
-      radial-gradient(circle at 0 0, transparent var(--notch), black calc(var(--notch) + 0.5px))
-        intersect,
-      radial-gradient(circle at 100% 0, transparent var(--notch), black calc(var(--notch) + 0.5px));
+    &::before,
+    &::after {
+      top: var(--corner);
+      left: calc(-1 * var(--notch));
+    }
+    &::after {
+      right: calc(-1 * var(--notch));
+      bottom: auto;
+      left: auto;
+    }
   }
 }
 

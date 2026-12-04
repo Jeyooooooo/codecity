@@ -1,8 +1,9 @@
 import { interpolateCividis } from 'd3-scale-chromatic'
-import type { ReactNode } from 'react'
-import { Link } from 'react-router'
+import type { CSSProperties, ReactNode } from 'react'
 import { KIND_IDS } from '../city/kinds'
+import { whenSeen } from '../motion'
 import { KindIcon } from './KindIcon'
+import { PageLink } from './PageLink'
 import { textLink } from './styles'
 
 const RAMP = [0, 0.25, 0.5, 0.75, 1].map(interpolateCividis).join(', ')
@@ -15,8 +16,10 @@ export function ReadingGuide() {
       <div className="mt-8 grid gap-x-16 gap-y-10 lg:grid-cols-3">
         <Point
           title="Height is length"
-          drawing={['h-24 w-20', 'h-16 w-14', 'h-9 w-8'].map((size) => (
-            <KindIcon key={size} kind="code" className={size} />
+          drawing={['h-24 w-20', 'h-16 w-14', 'h-9 w-8'].map((size, i) => (
+            <div key={size} className="rise-in" style={{ '--order': i } as CSSProperties}>
+              <KindIcon kind="code" className={size} />
+            </div>
           ))}
         >
           The taller the building, the more lines the file has. A floor stands for a fixed number of
@@ -24,8 +27,10 @@ export function ReadingGuide() {
         </Point>
         <Point
           title="Shape is purpose"
-          drawing={KIND_IDS.map((kind) => (
-            <KindIcon key={kind} kind={kind} className="h-16 w-14" />
+          drawing={KIND_IDS.map((kind, i) => (
+            <div key={kind} className="rise-in" style={{ '--order': i } as CSSProperties}>
+              <KindIcon kind={kind} className="h-16 w-14" />
+            </div>
           ))}
         >
           Code stands in glass towers, tests in brick workshops, docs in houses, and config and data
@@ -36,7 +41,7 @@ export function ReadingGuide() {
           drawing={
             <div className="w-full max-w-80 text-note font-semibold">
               <div
-                className="h-9 rounded-full"
+                className="h-9 wipe-in rounded-full"
                 style={{ background: `linear-gradient(to right, ${RAMP})` }}
               />
               <div className="mt-1.5 flex justify-between">
@@ -51,9 +56,9 @@ export function ReadingGuide() {
         </Point>
       </div>
       <p className="mt-10">
-        <Link to="/about" className={textLink}>
+        <PageLink to="/about#metrics" className={textLink}>
           What the metrics mean
-        </Link>
+        </PageLink>
       </p>
     </>
   )
@@ -67,7 +72,7 @@ interface PointProps {
 
 const Point = ({ title, drawing, children }: PointProps) => (
   <div>
-    <div aria-hidden className="flex h-24 items-end gap-3">
+    <div aria-hidden {...whenSeen} className="flex h-24 items-end gap-3">
       {drawing}
     </div>
     <h3 className="mt-5 text-lead font-extrabold">{title}</h3>

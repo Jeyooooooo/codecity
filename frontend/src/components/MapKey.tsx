@@ -42,7 +42,7 @@ function LayerPicker({ active, onChange }: Pick<MapKeyProps, 'active' | 'onChang
         {LAYERS.map(({ id, label }) => (
           <label
             key={id}
-            className="relative shrink-0 cursor-pointer rounded-full bg-paper px-3.5 pt-2 pb-1.5 leading-tight font-semibold hover:bg-mist has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-pin lg:bg-mist lg:hover:bg-sea"
+            className="pressable relative shrink-0 cursor-pointer rounded-full bg-paper px-3.5 pt-2 pb-1.5 leading-tight font-semibold hover:bg-mist has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-pin lg:bg-mist lg:hover:bg-sea"
           >
             <input
               type="radio"
