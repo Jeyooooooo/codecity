@@ -18,6 +18,7 @@ import { land } from '../theme'
 import { COLOR_BLEND_S, MAX_FRAME_S } from './Buildings'
 import { coastAngle, coastDistance } from './coast'
 import { TERRACE_HEIGHT, type CityLayout, type District } from './layout'
+import type { Railway } from './railway'
 import { createRandom, hashText } from './random'
 
 interface LandProps {
@@ -27,7 +28,7 @@ interface LandProps {
   reducedMotion: boolean
 }
 
-/** The island: its beach, a terrace for each folder, and trees where there's space left. */
+/** The island: its beach, a terrace for each folder, the railway, and trees where there's space left. */
 export function Land({ layout, quiet, reducedMotion }: LandProps) {
   const invalidate = useThree((state) => state.invalidate)
   const quietness = useRef<IUniform<number>>({ value: quiet ? 1 : 0 }).current
@@ -107,7 +108,7 @@ export const shoreline = ({ coast }: CityLayout, scale: number, outward: number)
     return [Math.sin(angle) * radius, Math.cos(angle) * radius]
   })
 
-/** All terraces in one geometry, so the land is a single draw call. */
+/** All terraces and tracks in one geometry, so the land is a single draw call. */
 function createGround(layout: CityLayout): BufferGeometry {
   const { districts } = layout
   const positions: number[] = []
@@ -153,12 +154,63 @@ function createGround(layout: CityLayout): BufferGeometry {
     const tone = district.depth < grass.length ? district.depth : 2 + (district.depth % 2)
     terrace(district, edge, district.y - TERRACE_HEIGHT, district.y, grass[tone], earth)
   }
+  drawTracks(layout.railway, (color, a, b, c, d) => {
+    add(color, [0, 1, 0], a, c, b, b, c, d)
+  })
 
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
   geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3))
   geometry.setAttribute('color', new Float32BufferAttribute(vertexColors, 3))
   return geometry
+}
+
+// Relative to the width of the track
+const SLEEPER_SPACING = 0.62
+const SLEEPER_LENGTH = 0.2
+const RAILS = [-0.27, 0.27]
+const RAIL_WIDTH = 0.07
+const LIFT = 0.016 // above the lines around neighborhoods, in world units
+
+type Corner = [x: number, y: number, z: number]
+
+/** Gravel, then sleepers, then rails. All of them are flat, each a little higher than the last. */
+function drawTracks(
+  { tracks, width }: Railway,
+  addStrip: (color: Color, a: Corner, b: Corner, c: Corner, d: Corner) => void,
+) {
+  const gravel = new Color(land.gravel)
+  const sleepers = new Color(land.sleepers)
+  const rails = new Color(land.rails)
+  for (const track of tracks) {
+    const last = track.length - 1
+    const sides = track.map((_, i) => {
+      const [x1, , z1] = track[Math.max(0, i - 1)]
+      const [x2, , z2] = track[Math.min(last, i + 1)]
+      const length = Math.hypot(x2 - x1, z2 - z1)
+      return [((z2 - z1) / length) * width, ((x1 - x2) / length) * width]
+    })
+    const at = (i: number, aside: number, lift: number, ahead = 0): Corner => [
+      track[i][0] + sides[i][0] * aside - sides[i][1] * ahead,
+      track[i][1] + LIFT + lift * width,
+      track[i][2] + sides[i][1] * aside + sides[i][0] * ahead,
+    ]
+    const addPart = (i: number, color: Color, from: number, to: number, lift: number) =>
+      addStrip(color, at(i, from, lift), at(i, to, lift), at(i + 1, from, lift), at(i + 1, to, lift))
+
+    let untilSleeper = 0
+    for (let i = 0; i < last; i++) {
+      addPart(i, gravel, -0.5, 0.5, 0.015)
+      for (const rail of RAILS) addPart(i, rails, rail - RAIL_WIDTH / 2, rail + RAIL_WIDTH / 2, 0.05)
+      untilSleeper -= Math.hypot(track[i + 1][0] - track[i][0], track[i + 1][2] - track[i][2]) / width
+      if (untilSleeper > 0) continue
+      untilSleeper += SLEEPER_SPACING
+      const [near, far] = [0, SLEEPER_LENGTH].map((ahead) =>
+        [-0.42, 0.42].map((aside) => at(i, aside, 0.032, ahead)),
+      )
+      addStrip(sleepers, near[0], near[1], far[0], far[1])
+    }
+  }
 }
 
 /** A trunk with a round crown, in one geometry. The instance color tints both. */
@@ -184,9 +236,30 @@ const TREES_PER_AREA = 0.32
 const TREE_SPACE = 0.2
 const BORDER_SPACE = 0.75 // keeps treetops from covering the lines around neighborhoods
 
+/** Tells whether a tree would stand on a track. A grid keeps this fast for thousands of trees. */
+function trackFinder({ tracks, width }: Railway) {
+  const space = width * 0.5 + 0.4
+  const cells = new Map<string, [x: number, z: number][]>()
+  const cellOf = (value: number) => Math.floor(value / space)
+  for (const [x, , z] of tracks.flat()) {
+    const key = `${cellOf(x)},${cellOf(z)}`
+    const cell = cells.get(key)
+    if (cell) cell.push([x, z])
+    else cells.set(key, [[x, z]])
+  }
+  const around = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dz) => [dx, dz]))
+  return (x: number, z: number) =>
+    around.some(([dx, dz]) =>
+      cells
+        .get(`${cellOf(x) + dx},${cellOf(z) + dz}`)
+        ?.some((point) => Math.hypot(point[0] - x, point[1] - z) < space),
+    )
+}
+
 /** Plant trees at random places that no building or folder uses. */
 function createTrees(layout: CityLayout, quietness: IUniform<number>): InstancedMesh {
-  const { districts, coast } = layout
+  const { districts, coast, railway } = layout
+  const isOnTrack = trackFinder(railway)
   const spots: { x: number; y: number; z: number; size: number; color: string }[] = []
   const islandArea = coast.reduce((sum, radius) => sum + radius ** 2, 0) / coast.length
   const wanted = districts.map(({ radius, plots, depth }) => {
@@ -213,6 +286,7 @@ function createTrees(layout: CityLayout, quietness: IUniform<number>): Instanced
           (plot.isFolder ? plot.radius + BORDER_SPACE : 0.6 + TREE_SPACE),
       )
       if (!isFree) continue
+      if (isOnTrack(x, z)) continue
       const color = land.trees[Math.floor(random() * land.trees.length)]
       spots.push({ x, y: district.y, z, size: 0.65 + random() * 0.6, color })
       left--

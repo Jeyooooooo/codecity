@@ -85,8 +85,14 @@ export default function About() {
               ))}
             </ul>
             <p>
-              The tallest files of a folder stand in the middle of its neighborhood. Trees, boats, and the shape
-              of the coast are only there to make it look like a place.
+              The tallest files of a folder stand in the middle of its neighborhood. Trees, boats,
+              airplanes, birds, and the shape of the coast are only there to make it look like a place.
+            </p>
+            <p>
+              Trains follow the structure of the files. They visit the folders in the order of the file
+              list: around a folder, or inside to its subfolders, and then on to the next one. The yellow
+              sign above a train names the folder it&apos;s visiting. Folders with many subfolders have
+              their own train, and very small folders may be left out.
             </p>
           </Section>
 

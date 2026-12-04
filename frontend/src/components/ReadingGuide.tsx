@@ -34,7 +34,8 @@ export function ReadingGuide() {
           ))}
         >
           Code stands in glass towers, tests in brick workshops, docs in houses, and config and data
-          in round tanks. Each folder is a neighborhood with its own sign.
+          in round tanks. Each folder is a neighborhood with its own sign, and trains visit them in the
+          order of the file list.
         </Point>
         <Point
           title="Color is your choice"
