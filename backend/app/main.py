@@ -64,6 +64,12 @@ def create_app(settings: Settings) -> FastAPI:
     async def handle_bad_request(_: Request, __: RequestValidationError) -> JSONResponse:
         return JSONResponse({"detail": 'Send JSON like {"repo": "owner/name"}.'}, 400)
 
+    def client_ip(request: Request) -> str:
+        if settings.client_ip_header:
+            if forwarded := request.headers.get(settings.client_ip_header):
+                return forwarded
+        return request.client.host if request.client else "unknown"
+
     # The analyze routes are plain `def`, so FastAPI runs them in worker threads and a long
     # analysis doesn't block other requests.
     def analyze(repo_text: str, request: Request) -> AnalysisResult:
@@ -74,8 +80,7 @@ def create_app(settings: Settings) -> FastAPI:
             return cached
 
         # Only real analyses count toward the limit. Cached results are cheap.
-        client_ip = request.client.host if request.client else "unknown"
-        if wait_s := limiter.hit(client_ip):
+        if wait_s := limiter.hit(client_ip(request)):
             minutes = math.ceil(wait_s / 60)
             raise HTTPException(
                 429,

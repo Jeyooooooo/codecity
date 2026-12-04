@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# In the Render dashboard: New > Blueprint, choose this repository, and enter "backend/render.yaml" as
+# the Blueprint path.
+services:
+  - type: web
+    name: codecity-api
+    runtime: docker
+    plan: free
+    region: oregon # can't be changed later
+    rootDir: backend # only changes in here start a new deploy
+    healthCheckPath: /api/health
+    envVars:
+      # The address of the frontend, such as https://codecity.vercel.app. Separate several with commas.
+      # Render asks for it when the service is created. Change it later under Environment.
+      - key: ALLOWED_ORIGINS
+        sync: false
+      # Visitors reach the app through Cloudflare, which puts their address in this header.
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP
+      - key: MAX_REPO_MB
+        value: "200"
+      - key: MAX_FILES
+        value: "5000"
+      - key: HISTORY_DEPTH
+        value: "1000"
+      - key: ANALYSIS_TIMEOUT_S
+        value: "60"

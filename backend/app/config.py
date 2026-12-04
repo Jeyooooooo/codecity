@@ -21,6 +21,9 @@ class Settings:
     temp_dir: Path = BACKEND_DIR / ".tmp"
     rate_limit_count: int = 5
     rate_limit_window_s: int = 600
+    # Behind a proxy, every request comes from the proxy's address. This names the header in which it
+    # passes on the visitor's. Only set it if the proxy always writes it, or visitors could make it up.
+    client_ip_header: str = ""
 
 
 def _positive_int(name: str, default: int) -> int:
@@ -48,4 +51,5 @@ def load_settings() -> Settings:
         temp_dir=Path(os.environ.get("TEMP_DIR") or Settings.temp_dir),
         rate_limit_count=_positive_int("RATE_LIMIT_COUNT", Settings.rate_limit_count),
         rate_limit_window_s=_positive_int("RATE_LIMIT_WINDOW_S", Settings.rate_limit_window_s),
+        client_ip_header=os.environ.get("CLIENT_IP_HEADER", "").strip(),
     )

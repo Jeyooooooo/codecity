@@ -134,6 +134,22 @@ def test_rate_limit_ignores_cached_results(github, settings):
     assert 0 < int(response.headers["Retry-After"]) <= 600
 
 
+@pytest.mark.parametrize(("header", "second_visitor"), [("CF-Connecting-IP", 200), ("", 429)])
+def test_visitors_behind_a_proxy_have_their_own_limits(github, settings, header, second_visitor):
+    settings = replace(settings, rate_limit_count=1, client_ip_header=header)
+    with TestClient(create_app(settings)) as client:
+
+        def analyze_new_commit(ip: str, day: str) -> int:
+            github.commit({"new.py": day}, day=day)
+            return client.get(
+                "/api/analyze/acme/city", headers={"CF-Connecting-IP": ip}
+            ).status_code
+
+        assert analyze_new_commit("203.0.113.1", "2026-02-01") == 200
+        assert analyze_new_commit("203.0.113.1", "2026-02-02") == 429
+        assert analyze_new_commit("203.0.113.2", "2026-02-03") == second_visitor
+
+
 def test_rate_limiter_window():
     now = 0.0
     limiter = RateLimiter(max_hits=2, window_s=600, clock=lambda: now)
