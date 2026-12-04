@@ -30,6 +30,8 @@ interface CitySceneProps {
   insets?: Insets
   glideTo?: { building: Building } | null
   rotating?: boolean
+  /** Stops the sea, for example while the scene is out of sight. */
+  paused?: boolean
   pageScrolls?: boolean
   children?: ReactNode
 }
@@ -48,6 +50,7 @@ export function CityScene({
   insets = NO_INSETS,
   glideTo = null,
   rotating = false,
+  paused = false,
   pageScrolls = false,
   children,
 }: CitySceneProps) {
@@ -79,7 +82,7 @@ export function CityScene({
     <Canvas
       flat // no tone mapping, so the design tokens keep their exact colors
       shadows="percentage"
-      frameloop="demand" // draw only when something changes
+      frameloop="demand" // draw only when something changes, or when the sea asks for it
       dpr={[1, 2]}
       camera={{ fov: FIELD_OF_VIEW }}
       // The controls block touch scrolling on the canvas. Allow it again on pages that scroll.
@@ -87,7 +90,7 @@ export function CityScene({
       onPointerMissed={() => onSelect?.(null)}
     >
       <Sea layout={layout} insets={insets} />
-      <Water layout={layout} />
+      <Water layout={layout} moving={!paused && !reducedMotion} />
       <Sun layout={layout} />
       <Land
         layout={layout}

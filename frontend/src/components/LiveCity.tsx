@@ -48,6 +48,7 @@ export default function LiveCity({ analysis, insets }: { analysis: Analysis; ins
         layer={layer}
         insets={insets}
         rotating={!touched && visible}
+        paused={!visible}
         pageScrolls
       />
     </div>

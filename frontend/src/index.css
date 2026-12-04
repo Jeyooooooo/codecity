@@ -292,6 +292,40 @@
     background: url('/sea.svg') center / cover;
   }
 
+  /* Its waves are on two layers that drift separately. 3D scenes have their own. */
+  body::after,
+  html::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: url('/waves-1.svg') center / cover;
+    animation: drift 7s ease-in-out infinite alternate;
+  }
+  html::after {
+    background-image: url('/waves-2.svg');
+    animation-duration: 9s;
+    animation-direction: alternate-reverse;
+  }
+  html:has(canvas)::after,
+  html:has(canvas) body::after {
+    display: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    body::after,
+    html::after {
+      animation: none;
+    }
+  }
+  @keyframes drift {
+    from {
+      transform: translate(-16px, -5px);
+    }
+    to {
+      transform: translate(16px, 5px);
+    }
+  }
+
   body {
     color: theme(colors.ink);
     font-family: theme(fontFamily.sans);

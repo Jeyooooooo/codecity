@@ -45,7 +45,8 @@ export const coastAngle = (i: number) => (i / SAMPLES) * Math.PI * 2
 
 /** The distance to the coast in any direction. Angles are measured like Math.atan2(x, z). */
 export function coastDistance(coast: Coast, angle: number): number {
-  const position = ((angle / (Math.PI * 2) + 1) % 1) * SAMPLES
+  const turns = angle / (Math.PI * 2)
+  const position = (turns - Math.floor(turns)) * SAMPLES
   const i = Math.floor(position)
   const next = coast[(i + 1) % SAMPLES]
   return coast[i % SAMPLES] + (next - coast[i % SAMPLES]) * (position - i)
