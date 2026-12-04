@@ -14,7 +14,7 @@ interface LoadingStateProps {
   wokeServer: boolean
 }
 
-/** The steps as stops along a road. */
+/** The steps as stops along a road. A marker travels from one to the next. */
 export function LoadingState({ repo, step, wokeServer }: LoadingStateProps) {
   // Most of the time the server is awake, and that step would only be noise.
   const steps = STEPS.filter(({ id }) => id !== 'waking' || wokeServer)
@@ -27,16 +27,27 @@ export function LoadingState({ repo, step, wokeServer }: LoadingStateProps) {
           {repo.slice(repo.indexOf('/') + 1)}
         </span>
       </h1>
-      <ol className="ml-10 border-l-4 border-dashed border-paper pt-8 pb-2">
+      <ol className="relative ml-10 border-l-4 border-dashed border-paper pt-8 pb-2">
+        {current >= 0 && (
+          <li
+            aria-hidden
+            className="absolute top-8 left-0 z-10 flex h-10 items-center transition-transform duration-350 ease-in-out motion-reduce:transition-none"
+            style={{ transform: `translateY(${current * 100}%)` }}
+          >
+            <span className="relative -ml-3 size-5 rounded-full border-4 border-paper bg-pin">
+              <span className="absolute -inset-1 -z-10 animate-ping rounded-full bg-pin motion-reduce:hidden" />
+            </span>
+          </li>
+        )}
         {steps.map(({ id, label }, i) => (
           <li
             key={id}
             aria-current={i === current ? 'step' : undefined}
-            className={`flex items-center gap-4 py-1.5 text-lead leading-tight ${i === current ? 'font-extrabold' : 'text-moss'}`}
+            className={`flex h-10 items-center gap-4 text-lead leading-tight transition-colors duration-350 ${i === current ? 'font-extrabold' : 'text-moss'}`}
           >
             <span
               aria-hidden
-              className={`-ml-3 size-5 shrink-0 rounded-full border-4 border-paper ${i === current ? 'bg-pin' : i < current ? 'bg-sign' : 'bg-sea'}`}
+              className={`-ml-3 size-5 shrink-0 rounded-full border-4 border-paper transition-colors duration-350 ${i < current ? 'bg-sign' : 'bg-sea'}`}
             />
             <span className="pt-1">{label}</span>
           </li>

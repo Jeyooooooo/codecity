@@ -17,6 +17,9 @@ const SLOW_SERVER_MS = 2_000
 // These are typical times: cloning takes most of an analysis. The last one stays until the answer.
 const MEASURING_AFTER_MS = 6_000
 const READING_AFTER_MS = 9_000
+// Small repositories are done before that. Then the steps that are left pass by at this pace, so the
+// visitor can follow what happened instead of seeing the first step jump to the finished city.
+const CATCH_UP_MS = 450
 
 const START: CityState = { status: 'loading', step: null, wokeServer: false }
 
@@ -29,8 +32,10 @@ export function useCity({ owner, name }: RepoRef): [CityState, retry: () => void
     let cancelled = false
     let timers: number[] = []
     let wokeServer = false
+    let current: LoadingStep | null = null
 
     const show = (step: LoadingStep) => {
+      current = step
       if (!cancelled) setState({ status: 'loading', step, wokeServer })
     }
     const showLater = (step: LoadingStep, delay: number) =>
@@ -59,6 +64,12 @@ export function useCity({ owner, name }: RepoRef): [CityState, retry: () => void
         showLater('reading', READING_AFTER_MS)
         analysis = await analyzeRepo(repo)
         clearTimers()
+        const steps: LoadingStep[] = ['cloning', 'measuring', 'reading', 'building']
+        for (const step of steps.slice(steps.indexOf(current!) + 1)) {
+          if (cancelled) return
+          show(step)
+          await sleep(CATCH_UP_MS)
+        }
       }
       show('building')
       await nextPaint() // building blocks the page for a moment, so show the step first
@@ -84,6 +95,8 @@ export function useCity({ owner, name }: RepoRef): [CityState, retry: () => void
   const retry = useCallback(() => setAttempt((count) => count + 1), [])
   return [state, retry]
 }
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 /** Resolves after the browser has drawn the current state. Doesn't hang in a background tab. */
 const nextPaint = () =>
