@@ -207,6 +207,10 @@
   height: 0.75rem;
   border-radius: theme(borderRadius.full);
   cursor: pointer;
+  /* A finger that slides sideways moves the slider, never the page or its history. Up and down still
+     scrolls. */
+  touch-action: pan-y;
+  overscroll-behavior: contain;
   &::-webkit-slider-thumb {
     appearance: none;
     width: 1.25rem;

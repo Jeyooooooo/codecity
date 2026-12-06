@@ -54,7 +54,8 @@ const PARTS_OF_DAY: [until: number, name: string][] = [
   [24, 'Night'],
 ]
 
-export const partOfDay = (hour: number) => PARTS_OF_DAY.find(([until]) => hour < until)![1]
+export const partOfDay = (hour: number) =>
+  (PARTS_OF_DAY.find(([until]) => hour < until) ?? PARTS_OF_DAY[PARTS_OF_DAY.length - 1])[1]
 
 export interface Light {
   sea: Color

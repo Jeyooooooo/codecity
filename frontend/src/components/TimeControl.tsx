@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { clock, useHour, usePlaying } from '../city/clock'
 import { DAY_RAMP, partOfDay } from '../city/daylight'
 import { useReducedMotion } from '../useMediaQuery'
@@ -8,6 +9,30 @@ export function TimeControl() {
   const playing = usePlaying()
   const reducedMotion = useReducedMotion()
   const name = partOfDay(hour)
+  const slider = useRef<HTMLInputElement>(null!)
+
+  // A sideways swipe on a touchpad that goes on past the end of the slider would reach the browser,
+  // which takes it as "go back a page". React only adds passive listeners, which can't stop that.
+  useEffect(() => {
+    const element = slider.current
+    const keepSwipe = (event: WheelEvent) => {
+      if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) event.preventDefault()
+    }
+    element.addEventListener('wheel', keepSwipe, { passive: false })
+    return () => element.removeEventListener('wheel', keepSwipe)
+  }, [])
+
+  // The pointer may be released anywhere, not only on the slider.
+  useEffect(() => {
+    const release = () => clock.hold(false)
+    window.addEventListener('pointerup', release)
+    window.addEventListener('pointercancel', release)
+    return () => {
+      release()
+      window.removeEventListener('pointerup', release)
+      window.removeEventListener('pointercancel', release)
+    }
+  }, [])
   const time = `${Math.floor(hour)}:${String(Math.floor((hour % 1) * 60)).padStart(2, '0')}`
 
   return (
@@ -33,12 +58,14 @@ export function TimeControl() {
       )}
       <span className="w-20 pt-0.5 leading-tight font-semibold">{name}</span>
       <input
+        ref={slider}
         type="range"
         min={0}
         max={23.9}
         step={0.1}
         value={hour}
         onChange={(event) => clock.setHour(Number(event.target.value))}
+        onPointerDown={() => clock.hold(true)}
         aria-label="Time of day"
         aria-valuetext={`${name}, ${time}`}
         className="day-slider w-36"
