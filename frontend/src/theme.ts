@@ -37,13 +37,21 @@ export const radii = {
 /** Water between the open sea and the shallows, deepest first. */
 export const depths = ['#9FD1D7', '#A9D7DA', '#B4DDDE'] as const
 
-export const boat = {
-  hull: '#8A4B3A',
-  stern: '#6F3B30',
-  deck: '#E9D3A4',
-  sail: '#FDFEFC',
-  jib: '#E2894A',
+export const boats = {
+  sailboat: { hull: '#8A4B3A', deck: '#E9D3A4', sail: '#FDFEFC', jib: '#E2894A' },
+  fishing: { hull: '#2F6A88', deck: '#D9CBA8', cabin: '#FDFEFC', roof: '#C4513F' },
+  ferry: { hull: '#0B5D48', deck: '#FDFEFC', funnel: '#F3C969' },
+  motorboat: { hull: '#FDFEFC', deck: '#C98F5E', seats: '#2F6A88' },
+  ship: { hull: '#3C4E5A', deck: '#7A3E35', bridge: '#FDFEFC' },
+  /** The boxes on the container ship */
+  containers: ['#C4513F', '#2F6A88', '#E2894A', '#5B9BA8', '#7FA39B', '#F3C969', '#A8473A'],
+  crates: ['#E2894A', '#F3C969'],
+  glass: '#24474B',
+  metal: '#3B4644',
+  wake: '#FDFEFC',
 } as const
+
+export const whale = { body: '#3E5868', fin: '#34505F', spout: '#FDFEFC' } as const
 
 export const airplanes = {
   airliner: { body: '#FDFEFC', wing: '#E4EDEC', trim: '#E2894A' },
@@ -62,6 +70,8 @@ export const lights = {
   left: '#FF4A4A', // on the wings of airplanes
   right: '#4DFF9A',
   tail: '#FFFFFF',
+  mast: '#FFF3D6', // on boats
+  sail: '#5C4426', // a sail with a lamp next to it
 } as const
 
 export const bird = { body: '#FDFEFC', wing: '#FDFEFC', tip: '#3F5653' } as const

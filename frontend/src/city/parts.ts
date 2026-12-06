@@ -1,4 +1,4 @@
-/** Helps to build small models, such as airplanes and birds, out of simple painted parts. */
+/** Helps to build small models, such as boats, airplanes, and birds, out of simple painted parts. */
 import {
   BoxGeometry,
   BufferGeometry,
@@ -65,6 +65,14 @@ export const round = (profile: Corners) =>
 
 export const box = (size: [number, number, number], x: number, y: number, z: number) =>
   new BoxGeometry(...size).translate(x, y, z)
+
+/** Triangles from their corners, three by three */
+export function triangles(...corners: [number, number, number][]): BufferGeometry {
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new Float32BufferAttribute(corners.flat(), 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
 
 /** The same without any thickness. */
 export const flat = (corners: Corners) => new ShapeGeometry(toShape(corners)).rotateX(Math.PI / 2)

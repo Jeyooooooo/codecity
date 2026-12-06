@@ -1,20 +1,20 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo } from 'react'
 import {
   BufferGeometry,
   Color,
   DoubleSide,
   Float32BufferAttribute,
   MeshBasicMaterial,
-  Object3D,
-  type InstancedMesh,
   type IUniform,
   type WebGLProgramParametersWithUniforms,
 } from 'three'
-import { boat, colors, depths, lights } from '../theme'
+import { colors, depths } from '../theme'
+import { Boats } from './Boats'
 import { coastAngle, coastDistance } from './coast'
-import { daylight, shineAtNight } from './daylight'
+import { daylight } from './daylight'
 import { shoreline } from './Land'
+import { Whales } from './Whales'
 import type { CityLayout } from './layout'
 import { createRandom } from './random'
 
@@ -25,7 +25,7 @@ interface WaterProps {
   time: IUniform<number>
 }
 
-/** The sea as on a chart: lighter where it's shallow, with drifting waves and sailing boats. */
+/** The sea as on a chart: lighter where it's shallow, with drifting waves, boats, and whales. */
 export function Water({ layout, time }: WaterProps) {
   const sea = useMemo(() => createSea(layout), [layout])
   const waves = useMemo(() => createWaves(layout), [layout])
@@ -48,6 +48,7 @@ export function Water({ layout, time }: WaterProps) {
       <mesh geometry={sea} material={seaMaterial} renderOrder={-1} raycast={() => undefined} />
       <mesh geometry={waves} material={wavesMaterial} raycast={() => undefined} />
       <Boats layout={layout} time={time} />
+      <Whales layout={layout} time={time} />
     </>
   )
 }
@@ -55,7 +56,6 @@ export function Water({ layout, time }: WaterProps) {
 // How far each depth reaches beyond the coast, as a share of the island's size, deepest first.
 const DEPTH_REACH = [1.05, 0.58, 0.24]
 const WAVES = 90
-const BOATS = 6
 
 function createSea(layout: CityLayout): BufferGeometry {
   const { radius } = layout
@@ -218,127 +218,4 @@ function createBuilder() {
       return geometry
     },
   }
-}
-
-/** One boat, about one unit long and pointing to +x, as triangles with a color each. */
-const BOAT: [color: string, ...corners: [number, number, number][]][] = (() => {
-  const bow = [0.62, 0.2, 0] as [number, number, number]
-  const deck = (x: number, z: number) => [x, 0.2, z] as [number, number, number]
-  const keel = (x: number, z: number) => [x, 0, z] as [number, number, number]
-  const sides = [-1, 1].flatMap((side): [string, ...[number, number, number][]][] => [
-    [boat.hull, deck(-0.45, side * 0.2), keel(-0.38, side * 0.12), keel(0.35, 0)],
-    [boat.hull, deck(-0.45, side * 0.2), keel(0.35, 0), bow],
-  ])
-  return [
-    ...sides,
-    [boat.stern, deck(-0.45, -0.2), deck(-0.45, 0.2), keel(-0.38, 0.12)],
-    [boat.stern, deck(-0.45, -0.2), keel(-0.38, 0.12), keel(-0.38, -0.12)],
-    [boat.deck, deck(-0.45, -0.2), deck(-0.45, 0.2), bow],
-    [boat.sail, [0.02, 0.3, 0], [0.02, 1.25, 0], [-0.5, 0.34, 0.12]],
-    [boat.jib, [0.09, 0.3, 0], [0.09, 1.08, 0], [0.56, 0.3, 0.08]],
-    ...[-1, 1].map((side): [string, ...[number, number, number][]] => [
-      colors.paper, // the wake
-      [-0.42, 0.01, side * 0.1],
-      [-0.5, 0.01, side * 0.19],
-      [-1.3, 0.01, side * 0.42],
-    ]),
-  ]
-})()
-
-const SAIL_COLORS: string[] = [boat.deck, boat.sail, boat.jib]
-
-const boatGeometry = (() => {
-  const geometry = new BufferGeometry()
-  const positions = BOAT.flatMap(([, ...corners]) => corners.flat())
-  const vertexColors = BOAT.flatMap(([color, ...corners]) => {
-    const { r, g, b } = new Color(color)
-    return corners.flatMap(() => [r, g, b])
-  })
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
-  geometry.setAttribute('color', new Float32BufferAttribute(vertexColors, 3))
-  // A lamp on the mast lights up the sails.
-  const lamp = new Color(lights.window)
-  const glow = BOAT.flatMap(([color, ...corners]) =>
-    corners.flatMap(([, y]) => lamp.clone().multiplyScalar(SAIL_COLORS.includes(color) ? 0.75 - y * 0.4 : 0).toArray()),
-  )
-  geometry.setAttribute('glow', new Float32BufferAttribute(glow, 3))
-  return geometry
-})()
-
-const boatMaterial = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
-boatMaterial.onBeforeCompile = shineAtNight
-
-interface Course {
-  angle: number // where the boat is now, seen from the middle of the island
-  offshore: number
-  direction: 1 | -1
-  speed: number
-  rhythm: number
-}
-
-/** Boats that sail around the island. */
-function Boats({ layout, time }: { layout: CityLayout; time: IUniform<number> }) {
-  const mesh = useRef<InstancedMesh>(null!)
-  const size = 1 + layout.radius * 0.045
-  const courses = useMemo(() => createCourses(layout, size), [layout, size])
-  const lastTime = useRef(time.value)
-
-  const placeBoats = (seconds: number) => {
-    courses.forEach((course, i) => {
-      const [x, z] = positionOn(course, layout, course.angle)
-      const step = 0.02 * course.direction
-      const [nextX, nextZ] = positionOn(course, layout, course.angle + step)
-      const [dx, dz] = [nextX - x, nextZ - z]
-      course.angle += (course.speed * seconds * step) / Math.hypot(dx, dz)
-
-      const rocking = time.value + course.rhythm
-      pose.position.set(x, size * 0.02 * (1 + Math.sin(rocking * 1.7)), z)
-      pose.rotation.set(0.09 * Math.sin(rocking * 1.2), Math.atan2(-dz, dx), 0.05 * Math.sin(rocking * 1.7))
-      pose.scale.setScalar(size)
-      pose.updateMatrix()
-      mesh.current.setMatrixAt(i, pose.matrix)
-    })
-    mesh.current.instanceMatrix.needsUpdate = true
-  }
-
-  useLayoutEffect(() => placeBoats(0), [courses])
-  useFrame(() => {
-    boatMaterial.color.copy(daylight.onGround)
-    const seconds = time.value - lastTime.current
-    lastTime.current = time.value
-    if (seconds > 0) placeBoats(seconds)
-  })
-
-  return (
-    <instancedMesh
-      ref={mesh}
-      args={[boatGeometry, boatMaterial, BOATS]}
-      frustumCulled={false} // the boats don't stay where they were first measured
-      raycast={() => undefined}
-      dispose={null}
-    />
-  )
-}
-
-const pose = new Object3D()
-pose.rotation.order = 'YXZ' // turn first, then rock
-
-/** Each boat keeps its own distance from the coast, so that they can pass each other. */
-function createCourses({ radius }: CityLayout, size: number): Course[] {
-  const random = createRandom(23)
-  return Array.from({ length: BOATS }, (_, i) => {
-    const lane = (i * 5 + 2) % BOATS // neighbors don't sail in neighboring lanes
-    return {
-      angle: ((i + random() * 0.6) / BOATS) * Math.PI * 2,
-      offshore: 3 + size + radius * 0.1 + lane * (size * 0.75 + radius * 0.03),
-      direction: lane % 2 === 0 ? 1 : -1,
-      speed: size * (0.28 + random() * 0.14),
-      rhythm: random() * 20,
-    }
-  })
-}
-
-function positionOn({ offshore }: Course, { coast }: CityLayout, angle: number): Point {
-  const distance = coastDistance(coast, angle) * 1.05 + offshore
-  return [Math.sin(angle) * distance, Math.cos(angle) * distance]
 }

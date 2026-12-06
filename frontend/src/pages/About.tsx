@@ -86,7 +86,7 @@ export default function About() {
             </ul>
             <p>
               The tallest files of a folder stand in the middle of its neighborhood. Trees, boats,
-              airplanes, birds, and the shape of the coast are only there to make it look like a place.
+              whales, airplanes, birds, and the shape of the coast are only there to make it look like a place.
             </p>
             <p>
               A day in the city takes three minutes, from dawn to night. You can pause it
